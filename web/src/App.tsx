@@ -1,78 +1,54 @@
-import { type ReactNode, useEffect, useState } from "react";
-import { initApp } from "@freeappstore/sdk";
-import { type NavItem, PageHeader, Shell } from "@freeappstore/sdk/ui";
+import { initApp } from '@freeappstore/sdk';
+import { type NavItem, Shell } from '@freeappstore/sdk/ui';
+import { useEffect, useState } from 'react';
+import { redo, start, undo, useStudio } from './lib/store';
+import { Line } from './screens/Line';
+import { Looks } from './screens/Looks';
+import { Studio } from './screens/Studio';
+import { Icon, IconButton, ICONS } from './ui';
 
-// "fashion-line" is replaced by the CLI scaffold or deployment flow with this app's id.
-export const fas = initApp({ appId: "fashion-line" });
+export const fas = initApp({ appId: 'fashion-line' });
 
-// The app's screens. Shell renders them as icon + word tabs with the current
-// screen highlighted: a bottom tab bar on phones and tablets (navPlacement="bottom",
-// below 1024px, where PageHeader titles hide visually), the topbar on computers.
-// The app's name shows in the 16px bottom bar of an installed app.
-// Add one entry per primary screen; `title` becomes the browser tab title.
-// Settings and About are not screens: they live behind the topbar's settings
-// button (Shell's built-in Settings page, `about` at its bottom).
-const NAV: NavItem[] = [
-  { label: "Home", href: "/", title: "fashion-line", icon: <Icon d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" /> },
-  { label: "List", href: "/list", title: "List — fashion-line", icon: <Icon d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /> },
-  { label: "Stats", href: "/stats", title: "Stats — fashion-line", icon: <Icon d="M4 20V10M10 20V4M16 20v-7M22 20H2" /> },
+const nav: NavItem[] = [
+  { label: 'Studio', href: '/', title: 'Fashion Line', icon: <Icon d={ICONS.studio} /> },
+  { label: 'My line', href: '/line', title: 'My line | Fashion Line', icon: <Icon d={ICONS.line} /> },
+  { label: 'Looks', href: '/looks', title: 'Looks | Fashion Line', icon: <Icon d={ICONS.looks} /> },
 ];
 
-// The component for each NAV href. Unknown paths show Home.
-const SCREENS: Record<string, () => ReactNode> = { "/": Home, "/list": List, "/stats": Stats };
-
 export default function App() {
-  const [path, setPath] = useState(() => window.location.pathname);
-
-  // Keep the screen in step with the browser's back and forward buttons.
+  const [path, setPath] = useState(location.pathname);
+  const { status, saving, past, future } = useStudio();
+  useEffect(() => { void start(); }, []);
   useEffect(() => {
-    const sync = () => setPath(window.location.pathname);
-    window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
+    const sync = () => setPath(location.pathname);
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
   }, []);
-
-  // Nav clicks switch screens without a page load. Shell scrolls to the top
-  // and moves focus to the new screen's PageHeader.
-  const navigate = (href: string) => {
-    window.history.pushState(null, "", href);
-    setPath(window.location.pathname);
-  };
-
-  const Screen = SCREENS[path] ?? Home;
-
-  // No account: the topbar's settings icon opens Settings (your preferences, theme,
-  // text size, install, About). Declare preferences with the settings prop and read
-  // them with useSetting(key). Add signIn only when a feature needs an account.
-  // The 16px bottom bar shows the app's name with "Install app" (worded per
-  // device) in a browser tab, and with the app's address once installed.
+  const go = (href: string) => { history.pushState(null, '', href); setPath(location.pathname); window.scrollTo({ top: 0 }); };
+  const studio = path !== '/line' && path !== '/looks';
+  useEffect(() => {
+    if (!studio) return;
+    const keys = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' || (e.target as HTMLElement).matches?.('input[type="text"], textarea')) return;
+      e.preventDefault();
+      if (e.shiftKey) redo(); else undo();
+    };
+    window.addEventListener('keydown', keys);
+    return () => window.removeEventListener('keydown', keys);
+  }, [studio]);
   return (
-    <Shell app={fas} appName={"fashion-line"} nav={NAV} navPlacement="bottom" onNavigate={navigate} about={ABOUT}>
-      <div className="mx-auto w-full max-w-3xl p-4 sm:p-8">
-        <Screen />
-      </div>
+    <Shell
+      app={fas}
+      appName="Fashion Line"
+      nav={nav}
+      navPlacement="bottom"
+      onNavigate={go}
+      headerActions={studio ? <><IconButton icon={ICONS.undo} label="Undo" disabled={past.length === 0} onClick={undo} /><IconButton icon={ICONS.redo} label="Redo" disabled={future.length === 0} onClick={redo} /></> : undefined}
+      about={<>Design your own line of clothing: shape each piece, dress a figure in it, and make lookbooks and spec sheets. No account, no adverts and no tracking. Your designs stay on this device. More free apps at <a href="https://freeappstore.online">freeappstore.online</a>.</>}
+    >
+      {status === 'unreadable' ? <p role="alert" className="m-0 bg-warning-soft px-4 py-2 text-center text-base">Your saved line could not be read on this device. You can design, but nothing from this visit will be saved. Nothing old was written over.</p>
+        : !saving ? <p role="alert" className="m-0 bg-warning-soft px-4 py-2 text-center text-base">Your last change could not be saved on this device. Make a backup file in My line to keep it.</p> : null}
+      {status === 'loading' ? <p className="p-6 text-center text-base text-muted">Opening your studio…</p> : path === '/line' ? <Line go={go} /> : path === '/looks' ? <Looks go={go} /> : <Studio go={go} />}
     </Shell>
   );
-}
-
-const ABOUT = "fashion-line is a free app on FreeAppStore.";
-
-// A 20px stroke icon for a nav item. Decorative: the label names the screen.
-function Icon({ d }: { d: string }) {
-  return (
-    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d={d} />
-    </svg>
-  );
-}
-
-function Home() {
-  return <PageHeader title={"Welcome to fashion-line"} description="Edit web/src/App.tsx to get started." />;
-}
-
-function List() {
-  return <PageHeader title="List" description="A sample screen. Replace it with one of your app's screens, or remove it from NAV." />;
-}
-
-function Stats() {
-  return <PageHeader title="Stats" description="A sample screen. Replace it with one of your app's screens, or remove it from NAV." />;
 }
