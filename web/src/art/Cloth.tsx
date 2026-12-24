@@ -51,6 +51,8 @@ export function weave(name: Spec['fabric'], dark: boolean): { w: number; h: numb
     case 'knit': return { w: 7, h: 6, art: <path d="M0 0L3.500 4.500L7 0" fill="none" stroke={c} strokeWidth="1" opacity={0.17 * k} /> };
     case 'corduroy': return { w: 6, h: 6, art: <g><rect width="1.600" height="6" fill="#000" opacity=".2" /><rect x="3" width="1.200" height="6" fill="#fff" opacity=".16" /></g> };
     case 'fleece': return { w: 9, h: 9, art: <g fill={c} opacity={0.1 * k}><circle cx="2" cy="2" r=".8" /><circle cx="6.500" cy="4" r=".7" /><circle cx="3.500" cy="7" r=".8" /></g> };
+    case 'tweed': return { w: 10, h: 10, art: <g fill={c} opacity={0.2 * k}><circle cx="2" cy="3" r="1" /><circle cx="7" cy="1.500" r=".7" /><circle cx="5" cy="7" r="1.100" /><circle cx="9" cy="8" r=".7" /></g> };
+    case 'herringbone': return { w: 10, h: 5, art: <path d="M0 0L5 5M5 5L10 0M0 5L0 5M0 -5L5 0M5 0L10 -5" stroke={c} strokeWidth=".8" opacity={0.2 * k} /> };
     default: return null;
   }
 }
