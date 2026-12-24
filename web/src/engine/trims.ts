@@ -4,7 +4,7 @@ import type { Part, Garment } from './garment';
 import type { Sewn, P2 } from './mesh';
 import { normals, type Mesh, type Maps } from './render';
 import { sampleField, type Field } from './body';
-import { Table, rgb, finishOf, type Paints, type Painted } from './surface';
+import { Table, rgb, finishOf, lay, scan, type Paints, type Painted } from './surface';
 
 type V = [number, number, number];
 const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v), ease = (t: number) => { const c = clamp(t); return c * c * (3 - 2 * c); }, lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -76,8 +76,9 @@ export function trims(g: Garment, net: Sewn, nor: Float32Array, body: Field, pai
   const thread: [number, number, number] = s.fabric === 'denim' ? rgb(s.detail) : ((c) => { const b = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255; const q = b > 0.55 ? [40, 38, 44] : [255, 255, 255]; return [0, 1, 2].map((i) => c[i]! + (q[i]! - c[i]!) * 0.24) as [number, number, number]; })(trim);
   /** Cloth for a collar: colour, print and stitches near its outer edge. */
   const cover = (wide: number, tall: number, edge: P2[] | null, colour = trim, rib = false, off = 0.5) => {
-    const T = new Table(dots, -1, -1, wide + 2, tall + 2); T.fill(colour);
+    const T = new Table(dots, -1, -1, wide + 2, tall + 2); if (rib) T.fill(colour); else lay(T, s, colour);
     if (p.print && !rib && s.trim === s.body && s.patternOn !== 'sleeves') T.print(p.print, (Math.round(s.patternAngle * 180) * Math.PI) / 180, () => true);
+    if (p.scan && !rib) scan(T, p.scan, s.fabric === 'own');
     if (rib) T.along([[-1, tall / 2], [wide + 1, tall / 2]], tall, (_d, q, at) => { const w = 0.5 + 0.5 * Math.cos((q / 0.42) * Math.PI * 2); T.shade(at, 1 - 0.2 * (1 - w)); T.lift[at]! += 0.85 * w; });
     if (edge) { if (s.topstitch) T.stitch(edge, off, thread); T.along(edge, 0.5, (d, _q, at) => { T.lift[at]! -= 0.7 * Math.exp(-d / 0.14); T.shade(at, 1 - 0.14 * Math.exp(-((d / 0.08) ** 2))); }); }
     return T.maps();
@@ -175,7 +176,7 @@ export function trims(g: Garment, net: Sewn, nor: Float32Array, body: Field, pai
     }
     for (let j = 1; j <= C; j++) { rows.push(fall[j - 1]!); flat.push(rim.s.map((q, i) => [q, 6 + (j / C) * long(i)] as P2)); }
     relax(rows, 4, 2);
-    const T = new Table(dots, -1, -1, rim.len + 2, 36); T.fill(cloth); if (p.print && s.patternOn !== 'sleeves') T.print(p.print, 0, () => true);
+    const T = new Table(dots, -1, -1, rim.len + 2, 36); lay(T, s, cloth); if (p.print && s.patternOn !== 'sleeves') T.print(p.print, 0, () => true); if (p.scan) scan(T, p.scan, s.fabric === 'own');
     if (s.topstitch) T.stitch([[0, 8.2], [rim.len, 8.2]], 0, thread);
     T.seam([[rim.len / 2 - 4.2, 6], [rim.len / 2 - 4.2, 34]], 0.5); T.seam([[rim.len / 2 + 4.2, 6], [rim.len / 2 + 4.2, 34]], 0.5);
     out.push(sheet(rows, flat, T.maps(), finish));
@@ -224,7 +225,7 @@ export function trims(g: Garment, net: Sewn, nor: Float32Array, body: Field, pai
       for (let r = 0; r < 4; r++) rad = rad.map((v, k) => v || Math.max(rad[(k + 1) % S]!, rad[(k + S - 1) % S]!)); for (let r = 0; r < 5; r++) rad = rad.map((v, k) => Math.max(v * 0.995, v * 0.4 + 0.3 * (rad[(k + 1) % S]! + rad[(k + S - 1) % S]!)));
       rows.push(Array.from({ length: S + 1 }, (_, k) => { const a = (k % S) / S * 2 * Math.PI, q = rad[k % S]! + 0.45; return [Math.sin(a) * q, h, Math.cos(a) * q] as V; })); }
     const round = rows[0]!.reduce((a, q, k) => (k ? a + Math.hypot(...add(q, rows[0]![k - 1]!, -1)) : 0), 0); for (let j = 0; j <= K; j++) flat.push(Array.from({ length: S + 1 }, (_, k) => [(k / S) * round, (j / K) * tall] as P2));
-    const hide = legs, colour = hide ? '#3a2a20' : s.trim, fin = hide ? { gloss: 0.5, fuzz: 0, thin: 0, weave: 'skin' as const } : finish, T = new Table(dots, -1, -1, round + 2, tall + 2); T.fill(rgb(colour)); for (const l of [0.35, tall - 0.35]) T.stitch([[0, l], [round, l]], 0, thread);
+    const hide = legs, colour = hide ? '#3a2a20' : s.trim, fin = hide ? { gloss: 0.5, fuzz: 0, thin: 0, weave: 'skin' as const } : finish, T = new Table(dots, -1, -1, round + 2, tall + 2); T.fill(rgb(colour)); if (p.scan && !hide) scan(T, p.scan, s.fabric === 'own'); for (const l of [0.35, tall - 0.35]) T.stitch([[0, l], [round, l]], 0, thread);
     const b = sheet(rows, flat, T.maps(), fin); outward(b); out.push(b);
     const mid = rows[K >> 1]![0]!, c: V = [mid[0], mid[1], mid[2] + 0.5];
     if (hide || s.kind === 'jacket') { const w = 2.6, h = tall / 2 + 0.7; for (const l of [[add(c, [-w, h, 0]), add(c, [w, h, 0])], [add(c, [-w, -h, 0]), add(c, [w, -h, 0])], [add(c, [-w, h, 0]), add(c, [-w, -h, 0])], [add(c, [w, h, 0]), add(c, [w, -h, 0])], [add(c, [-w, 0, 0.3]), add(c, [w, 0, 0.3])]] as V[][]) out.push(tube(l, 0.24, s.detail, 'metal')); return; }
@@ -233,7 +234,7 @@ export function trims(g: Garment, net: Sewn, nor: Float32Array, body: Field, pai
     const km = sheet(knot, kf, T.maps(), fin); outward(km, c); out.push(km);
     for (const side of [1, -1]) { const w = tall * 0.92, L = side > 0 ? 30 : 25, R = 30, rs: V[][] = [], rf: P2[][] = []; for (let j = 0; j <= R; j++) { const v = j / R, r: V[] = [], fl: P2[] = []; for (let i = 0; i <= 8; i++) { const e = (i / 8 - 0.5) * w * (0.62 + 0.38 * ease(v * 3)); let q: V = [c[0] + side * (0.7 + 2.6 * v ** 0.8) + e, c[1] - 0.6 - v * L, c[2] + 0.2]; const h = skin.near(q, [0, 0, 1]); if (h) q = [q[0], q[1], q[2] + Math.max(-1.2, 0.55 - h.d) * 0.9]; q[2] += 0.35 * Math.sin((i / 8) * Math.PI * 2 + v * 3) * (1 - v * 0.5); r.push(q); fl.push([e + 5, 1 + v * L]); } rs.push(r); rf.push(fl); }
       for (let r = 0; r < 6; r++) for (let j = 1; j < R; j++) for (let i = 0; i <= 8; i++) rs[j]![i]![2] = rs[j]![i]![2] * 0.5 + 0.25 * (rs[j - 1]![i]![2] + rs[j + 1]![i]![2]);
-      const X = new Table(dots, 0, 0, 10, L + 2); X.fill(rgb(colour)); for (const e of [-w / 2 + 0.35, w / 2 - 0.35]) X.stitch([[5 + e, 0], [5 + e, L + 1]], 0, thread); out.push(sheet(rs, rf, X.maps(), fin)); }
+      const X = new Table(dots, 0, 0, 10, L + 2); X.fill(rgb(colour)); if (p.scan && !hide) scan(X, p.scan, s.fabric === 'own'); for (const e of [-w / 2 + 0.35, w / 2 - 0.35]) X.stitch([[5 + e, 0], [5 + e, L + 1]], 0, thread); out.push(sheet(rs, rf, X.maps(), fin)); }
   }
 }
 /** Rounds the edge of a collar and gives it an underside, so it has thickness. */
