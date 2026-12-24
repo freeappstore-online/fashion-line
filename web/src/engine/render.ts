@@ -1,5 +1,7 @@
 /** A small photographic renderer. It needs no graphics card, so a piece looks the same in every browser, on every phone and in files. */
 
+import { CREASE, crease } from './wrinkle';
+
 /** The surface of one pattern piece: its colours and how far threads, folds and seams stand up (mm), at `t` dots per cm. */
 export interface Maps { t: number; ox: number; oy: number; w: number; h: number; rgba: Uint8Array; lift: Float32Array; /** Extra slope of the threads from a scanned cloth, two numbers a dot. */ slope?: Int8Array }
 export interface Finish {
@@ -12,6 +14,8 @@ export interface Mesh {
   uv?: Float32Array;
   /** Which pattern piece each triangle belongs to. */
   piece?: Uint8Array;
+  /** How the cloth is squeezed at each corner of each triangle; see wrinkle.ts. */
+  tight?: Float32Array; /** How far apart its creases are (cm), and how strong. */ creases?: [number, number];
   maps?: (Maps | null)[]; finishes: Finish[]; colour: [number, number, number];
   /** Light reaching each corner from each lamp position, front and back. Filled in by `expose`. */
   seen?: Uint8Array;
@@ -98,21 +102,21 @@ export function expose(meshes: Mesh[], dirs: Float32Array, size = 288, floor = 0
 interface Lamp { d: [number, number, number]; tight: number; c: [number, number, number] }
 const unit = (x: number, y: number, z: number): [number, number, number] => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
 const LAMPS: Lamp[] = [
-  { d: unit(-0.75, 0.62, 0.55), tight: 7, c: [4.1, 3.98, 3.8] },
-  { d: unit(0.95, 0.25, 0.5), tight: 5, c: [0.95, 1.0, 1.08] },
+  { d: unit(-0.8, 0.66, 0.5), tight: 11, c: [7.1, 6.9, 6.55] },
+  { d: unit(0.95, 0.25, 0.5), tight: 5, c: [0.62, 0.66, 0.72] },
   { d: unit(0.85, 0.45, -0.6), tight: 14, c: [2.3, 2.35, 2.45] },
   { d: unit(-0.9, 0.2, -0.65), tight: 14, c: [1.3, 1.3, 1.35] },
   { d: unit(0, 1, 0.15), tight: 5, c: [0.9, 0.9, 0.92] },
 ];
 function room(x: number, y: number, z: number, out: Float64Array) {
-  const a = 0.36 + 0.16 * y;
+  const a = 0.29 + 0.13 * y;
   let r = a * 0.99, g = a, b = a * 1.03;
   for (const l of LAMPS) { const c = x * l.d[0] + y * l.d[1] + z * l.d[2], e = Math.exp((c - 1) * l.tight); r += l.c[0] * e; g += l.c[1] * e; b += l.c[2] * e; }
   out[0] = r; out[1] = g; out[2] = b;
 }
 
 export interface Shot { w: number; h: number; rgba: Uint8ClampedArray }
-export interface RenderOptions { fine: boolean; /** 0..1 */ exposure?: number }
+export interface RenderOptions { /** Smooth edges: every dot is looked at in 16 places. */ fine: boolean; /** 0..1 */ exposure?: number }
 
 const toSrgb = new Uint8Array(4097);
 for (let i = 0; i <= 4096; i++) { const v = i / 4096; toSrgb[i] = Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)); }
@@ -142,12 +146,13 @@ function thread(kind: Finish['weave'], u: number, v: number): number {
     default: return 0.5;
   }
 }
-const DEPTH: Record<Finish['weave'], number> = { plain: 0.1, twill: 0.2, jersey: 0.14, knit: 1.1, rib: 0.9, cord: 0.9, fleece: 0.32, skin: 0.16, satin: 0.02, none: 0 };
+const DEPTH: Record<Finish['weave'], number> = { plain: 0.17, twill: 0.24, jersey: 0.18, knit: 1.1, rib: 0.9, cord: 0.9, fleece: 0.32, skin: 0.16, satin: 0.02, none: 0 };
+const GRAIN: Record<Finish['weave'], number> = { plain: 0.085, twill: 0.07, jersey: 0.06, knit: 0.1, rib: 0.06, cord: 0.05, fleece: 0.09, skin: 0, satin: 0.02, none: 0 };
 /** Threads in a cm, so that detail too small to see is left out instead of turning into noise. */
 const COUNT: Record<Finish['weave'], number> = { plain: 14, twill: 11, jersey: 11, knit: 3, rib: 1.9, cord: 3.1, fleece: 9, skin: 7, satin: 20, none: 1 };
 
 export function render(meshes: Mesh[], dirs: Float32Array, cam: Camera, w: number, h: number, opt: RenderOptions): Shot {
-  const ss = opt.fine ? 2 : 1, W = w * ss, H = h * ss, nd = dirs.length / 3;
+  const ss = opt.fine ? 4 : 1, W = w * ss, H = h * ss, nd = dirs.length / 3;
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   // Camera axes in the room
   const Rx = cy, Rz = -sy, Fx = sy * cp, Fy = sp, Fz = cy * cp, Ux = -sy * sp, Uy = cp, Uz = -cy * sp;
@@ -167,11 +172,12 @@ export function render(meshes: Mesh[], dirs: Float32Array, cam: Camera, w: numbe
   for (let q = 0; q < 9; q++) sh[q]! *= A[q]!;
   const openAir = (x: number, y: number, z: number) => Math.max(0.05, sh[0]! * 0.282095 + 0.488603 * (sh[1]! * y + sh[2]! * z + sh[3]! * x) + 1.092548 * (sh[4]! * x * y + sh[5]! * y * z + sh[7]! * x * z) + 0.315392 * sh[6]! * (3 * z * z - 1) + 0.546274 * sh[8]! * (x * x - y * y));
 
-  const zb = new Float32Array(W * H).fill(-1e9), id = new Int32Array(W * H).fill(-1), b1 = new Float32Array(W * H), b2 = new Float32Array(W * H);
+  // Worked out in strips, so that a large picture needs little memory.
+  const strip = opt.fine ? 48 : h, SH = strip * ss, zb = new Float32Array(W * SH), id = new Int32Array(W * SH), b1 = new Float32Array(W * SH), b2 = new Float32Array(W * SH);
   const lit: Float32Array[] = [], base: number[] = [];
   let count = 0;
-  const which: number[] = [];
-  meshes.forEach((m, mi) => {
+  const flatXY: [Float32Array, Float32Array, Float32Array][] = [], span: [number, number][] = [];
+  meshes.forEach((m) => {
     const P = m.pos, N = m.nor, T = m.tri, S = m.seen!, c = P.length / 3;
     // Front and back light for each corner, and how open it is.
     const E = new Float32Array(c * 8);
@@ -184,37 +190,20 @@ export function render(meshes: Mesh[], dirs: Float32Array, cam: Camera, w: numbe
       }
       const at = i * 8; E[at] = r; E[at + 1] = g; E[at + 2] = b; E[at + 3] = o / (ot || 1); E[at + 4] = r2; E[at + 5] = g2; E[at + 6] = b2_; E[at + 7] = p / (pt || 1);
     }
-    lit.push(E); base.push(count); which.push(mi);
+    lit.push(E); base.push(count);
     const X = new Float32Array(c), Y = new Float32Array(c), Z = new Float32Array(c);
     for (let i = 0; i < c; i++) {
       const x = P[i * 3]! - cam.cx, y = P[i * 3 + 1]! - cam.cy, z = P[i * 3 + 2]! - cam.cz;
       const d = DIST - (x * Fx + y * Fy + z * Fz), k = scale / d;
       X[i] = W / 2 + (x * Rx + z * Rz) * k; Y[i] = H / 2 - (x * Ux + y * Uy + z * Uz) * k; Z[i] = 1 / (d + (m.back ?? 0));
     }
-    for (let t = 0; t < T.length; t += 3) {
-      const a = T[t]!, b = T[t + 1]!, e = T[t + 2]!;
-      const xa = X[a]!, ya = Y[a]!, xb = X[b]!, yb = Y[b]!, xc = X[e]!, yc = Y[e]!, area = (xb - xa) * (yc - ya) - (yb - ya) * (xc - xa);
-      if (area > -1e-7 && area < 1e-7) continue;
-      const u0 = Math.max(0, Math.ceil(Math.min(xa, xb, xc) - 0.5)), u1 = Math.min(W - 1, Math.floor(Math.max(xa, xb, xc) - 0.5));
-      const v0 = Math.max(0, Math.ceil(Math.min(ya, yb, yc) - 0.5)), v1 = Math.min(H - 1, Math.floor(Math.max(ya, yb, yc) - 0.5));
-      if (u0 > u1 || v0 > v1) continue;
-      const inv = 1 / area, za = Z[a]!, zq = Z[b]!, zc = Z[e]!, n = count + t / 3;
-      const s1 = (yc - ya) * inv, s2 = -(yb - ya) * inv;
-      for (let v = v0; v <= v1; v++) {
-        const py = v + 0.5; let w1 = ((u0 + 0.5 - xa) * (yc - ya) - (py - ya) * (xc - xa)) * inv, w2 = ((xb - xa) * (py - ya) - (yb - ya) * (u0 + 0.5 - xa)) * inv;
-        for (let u = u0, at = v * W + u0; u <= u1; u++, at++, w1 += s1, w2 += s2) {
-          if (w1 < 0 || w2 < 0 || w1 + w2 > 1) continue;
-          const z = za + (zq - za) * w1 + (zc - za) * w2;
-          if (z > zb[at]!) { zb[at] = z; id[at] = n; b1[at] = (w1 * zq) / z; b2[at] = (w2 * zc) / z; }
-        }
-      }
-    }
+    flatXY.push([X, Y, Z]);
+    let hi = 1e9, lo = -1e9; for (let i = 0; i < c; i++) { if (Y[i]! < hi) hi = Y[i]!; if (Y[i]! > lo) lo = Y[i]!; } span.push([hi, lo]);
     count += T.length / 3;
   });
 
   const out = new Uint8ClampedArray(w * h * 4), px = new Float64Array(3), exposure = (opt.exposure ?? 1) * 0.5;
-  const dot = H / cam.tall; // dots per cm on the picture
-  const reach = 1 / dot;
+  const dot = (h / cam.tall) * (ss > 1 ? 1.4 : 1); // dots per cm on the picture
   const shade = (at: number) => {
     const n = id[at]!;
     let mi = 0; while (mi + 1 < base.length && base[mi + 1]! <= n) mi++;
@@ -254,11 +243,19 @@ export function render(meshes: Mesh[], dirs: Float32Array, cam: Camera, w: numbe
         const steep = Math.hypot(hu, hv); if (steep > 1.2) { hu *= 1.2 / steep; hv *= 1.2 / steep; }
         cav = 1 - Math.min(0.5, Math.max(0, -(h00 + h11 + h10 + h01) * 0.25) * 0.5);
       }
-      const kind = fin.weave, see = Math.min(1, Math.max(0, near0 / COUNT[kind] / 2.2 - 0.45));
+      if (m.tight && near0 > 1.5) {
+        const G = m.tight, j = t * 9, [wide, strong] = m.creases!;
+        crease(u, v, G[j]! * q0 + G[j + 3]! * q1 + G[j + 6]! * q2, G[j + 1]! * q0 + G[j + 4]! * q1 + G[j + 7]! * q2, G[j + 2]! * q0 + G[j + 5]! * q1 + G[j + 8]! * q2, wide, strong);
+        hu += CREASE[1]!; hv += CREASE[2]!; const deep = CREASE[0]! / wide; cav *= 1 + (deep < 0 ? 0.2 : 0.07) * Math.tanh(deep * 3.5);
+      }
+      const kind = fin.weave, see = Math.min(1, Math.max(0, (near0 / COUNT[kind] - 1.9) / 1.6));
       if (kind !== 'none') {
         const k0 = thread(kind, u, v);
         if (see > 0) { const e = 0.02, dp = DEPTH[kind] * see * 0.1; hu += ((thread(kind, u + e, v) - k0) / e) * dp; hv += ((thread(kind, u, v + e) - k0) / e) * dp; }
-        cav *= 1 - (0.5 - Math.min(1, k0)) * 0.22 * (0.25 + 0.75 * see) * (kind === 'satin' ? 0.3 : 1);
+        cav *= 1 - (0.5 - Math.min(1, k0)) * 0.3 * see * (kind === 'satin' ? 0.3 : 1);
+        // No thread is as thick as the next, which gives plain cloth its fine grain
+        const rough = GRAIN[kind] * Math.min(1, dot / 9);
+        if (rough > 0) cav *= 1 + rough * (noise(u * 5.3, v * 0.7) + noise(u * 0.8 + 31, v * 5.7) + 0.7 * noise(u * 11, v * 11) - 1.35);
       }
       if (hu !== 0 || hv !== 0) {
         const det = du1 * dv2 - du2 * dv1;
@@ -273,16 +270,18 @@ export function render(meshes: Mesh[], dirs: Float32Array, cam: Camera, w: numbe
     if (!front && !m.flat) { ar *= 0.86; ag *= 0.86; ab *= 0.86; }
     const ratio = Math.max(0.3, Math.min(2.2, openAir(bx, by, bz) / openAir(nx, ny, nz)));
     // Light bounced from the cloth's own folds keeps shadows the colour of the cloth.
-    const lum = (er + eg + eb) / 3, fill = (1 - open) * (0.3 + lum * 0.35);
-    er = er * ratio * cav + fill * ar * 1.1; eg = eg * ratio * cav + fill * ag * 1.1; eb = eb * ratio * cav + fill * ab * 1.1;
+    const lum = (er + eg + eb) / 3, fill = (1 - open) * (0.3 + lum * 0.35) * (front ? 1 : 1.9), stray = (1 - open) * (front ? 0.05 : 0.34);
+    er = er * ratio * cav + fill * ar * 1.1 + stray; eg = eg * ratio * cav + fill * ag * 1.1 + stray; eb = eb * ratio * cav + fill * ab * 1.1 + stray;
     const pass = fin.thin * thru;
     let r = ar * (er + pass * (0.4 + ar * 0.6)), g = ag * (eg + pass * (0.4 + ag * 0.6)), b = ab * (eb + pass * (0.4 + ab * 0.6));
     const nv = Math.max(0, bx * vx + by * vy + bz * vz);
+    // Even black cloth throws back a little of the room on its inside
+    if (!front && !m.flat) { const s = 0.014 + 0.03 * open; r += s; g += s; b += s; }
     if (fin.fuzz > 0) { const f = fin.fuzz * (1 - Math.max(0, facing * 0.75 + nv * 0.25)) ** 3 * lum * 0.55; r += f * (0.35 + ar * 0.65); g += f * (0.35 + ag * 0.65); b += f * (0.35 + ab * 0.65); }
     if (fin.gloss > 0) {
       // What the lamps look like in a surface this smooth
       const rx = 2 * nv * bx - vx, ry = 2 * nv * by - vy, rz = 2 * nv * bz - vz;
-      const qx = rx * Rx + rz * Rz, qy = ry, qz = rx * sy + rz * cy, fres = (fin.metal ? 0.6 : 0.045) + (fin.metal ? 0.4 : 0.5) * (1 - nv) ** 5, soft = 0.12 + fin.gloss * fin.gloss * 2.4;
+      const qx = rx * Rx + rz * Rz, qy = ry, qz = rx * sy + rz * cy, fres = (fin.metal ? 0.6 : 0.045) + (fin.metal ? 0.4 : 0.06 + fin.gloss * 0.7) * (1 - nv) ** 5, soft = 0.12 + fin.gloss * fin.gloss * 2.4;
       let sr = 0.35, sg = 0.35, sb = 0.36;
       for (const l of LAMPS) { const c = qx * l.d[0] + qy * l.d[1] + qz * l.d[2], e = Math.exp((c - 1) * l.tight * soft) * Math.min(3.2, 0.5 + soft); sr += l.c[0] * e; sg += l.c[1] * e; sb += l.c[2] * e; }
       const k = fres * fin.gloss * 3.2 * open * open;
@@ -290,22 +289,52 @@ export function render(meshes: Mesh[], dirs: Float32Array, cam: Camera, w: numbe
     }
     px[0] = film(r * exposure); px[1] = film(g * exposure); px[2] = film(b * exposure);
   };
-  void reach;
-  for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) {
-    const o = (v * w + u) * 4;
-    if (ss === 1) {
-      const at = v * W + u;
-      if (id[at]! < 0) continue;
-      shade(at);
-      out[o] = toSrgb[(px[0]! * 4096) | 0]!; out[o + 1] = toSrgb[(px[1]! * 4096) | 0]!; out[o + 2] = toSrgb[(px[2]! * 4096) | 0]!; out[o + 3] = 255;
-      continue;
+  const draw = (top: number, end: number) => {
+    zb.fill(-1e9); id.fill(-1);
+    meshes.forEach((m, mi) => {
+    const T = m.tri, [X, Y, Z] = flatXY[mi]!, from = base[mi]!; if (span[mi]![1] < top || span[mi]![0] > end) return;
+    for (let t = 0; t < T.length; t += 3) {
+      const a = T[t]!, b = T[t + 1]!, e = T[t + 2]!;
+      const ya = Y[a]!, yb = Y[b]!, yc = Y[e]!; if ((ya < top && yb < top && yc < top) || (ya > end && yb > end && yc > end)) continue;
+      const xa = X[a]!, xb = X[b]!, xc = X[e]!, area = (xb - xa) * (yc - ya) - (yb - ya) * (xc - xa);
+      if (area > -1e-7 && area < 1e-7) continue;
+      const u0 = Math.max(0, Math.ceil(Math.min(xa, xb, xc) - 0.5)), u1 = Math.min(W - 1, Math.floor(Math.max(xa, xb, xc) - 0.5));
+      const v0 = Math.max(top, Math.ceil(Math.min(ya, yb, yc) - 0.5)), v1 = Math.min(end - 1, Math.floor(Math.max(ya, yb, yc) - 0.5));
+      if (u0 > u1 || v0 > v1) continue;
+      const inv = 1 / area, za = Z[a]!, zq = Z[b]!, zc = Z[e]!, n = from + t / 3;
+      const s1 = (yc - ya) * inv, s2 = -(yb - ya) * inv;
+      for (let v = v0; v <= v1; v++) {
+        const py = v + 0.5; let w1 = ((u0 + 0.5 - xa) * (yc - ya) - (py - ya) * (xc - xa)) * inv, w2 = ((xb - xa) * (py - ya) - (yb - ya) * (u0 + 0.5 - xa)) * inv;
+        for (let u = u0, at = (v - top) * W + u0; u <= u1; u++, at++, w1 += s1, w2 += s2) {
+          if (w1 < 0 || w2 < 0 || w1 + w2 > 1) continue;
+          const z = za + (zq - za) * w1 + (zc - za) * w2;
+          if (z > zb[at]!) { zb[at] = z; id[at] = n; b1[at] = (w1 * zq) / z; b2[at] = (w2 * zc) / z; }
+        }
+      }
     }
-    const a = v * 2 * W + u * 2, c = [a, a + 1, a + W, a + W + 1];
-    let hit = 0; for (const p of c) if (id[p]! >= 0) hit++;
-    if (!hit) continue;
-    let r = 0, g = 0, b = 0;
-    for (const p of c) if (id[p]! >= 0) { shade(p); r += px[0]!; g += px[1]!; b += px[2]!; }
-    out[o] = toSrgb[((r / hit) * 4096) | 0]!; out[o + 1] = toSrgb[((g / hit) * 4096) | 0]!; out[o + 2] = toSrgb[((b / hit) * 4096) | 0]!; out[o + 3] = (hit * 255) / 4;
+    });
+  };
+  const spots = [0, 3, 6, 9, 12, 15, 1, 4, 11, 14], few = [5, 10, 3, 12];
+  for (let first = 0; first < h; first += strip) {
+    const last = Math.min(h, first + strip); draw(first * ss, last * ss);
+    for (let v = first; v < last; v++) for (let u = 0; u < w; u++) {
+      const o = (v * w + u) * 4, a = (v - first) * ss * W + u * ss;
+      if (ss === 1) {
+        if (id[a]! < 0) continue;
+        shade(a);
+        out[o] = toSrgb[(px[0]! * 4096) | 0]!; out[o + 1] = toSrgb[(px[1]! * 4096) | 0]!; out[o + 2] = toSrgb[(px[2]! * 4096) | 0]!; out[o + 3] = 255;
+        continue;
+      }
+      // Where nothing changes within the dot, four looks are enough. At an edge it takes more.
+      let hit = 0, near = -1e9, off = 1e9;
+      for (let q = 0; q < 16; q++) { const p = a + (q >> 2) * W + (q & 3), z = zb[p]!; if (id[p]! < 0) continue; hit++; if (z > near) near = z; if (z < off) off = z; }
+      if (!hit) continue;
+      let r = 0, g = 0, b = 0, n = 0;
+      const look = (q: number) => { const p = a + (q >> 2) * W + (q & 3); if (id[p]! < 0) return; shade(p); r += px[0]!; g += px[1]!; b += px[2]!; n++; };
+      if (hit === 16 && 1 / off - 1 / near < 0.5 + 6 / dot * ss) for (const q of few) look(q);
+      else { for (const q of spots) look(q); if (!n) for (let q = 0; q < 16; q++) look(q); }
+      out[o] = toSrgb[((r / n) * 4096) | 0]!; out[o + 1] = toSrgb[((g / n) * 4096) | 0]!; out[o + 2] = toSrgb[((b / n) * 4096) | 0]!; out[o + 3] = (hit * 255) / 16;
+    }
   }
   return { w, h, rgba: out };
 }
