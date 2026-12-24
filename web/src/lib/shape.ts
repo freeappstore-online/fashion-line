@@ -2,6 +2,7 @@
  * Turns a design into drawn layers. Everything is drawn on one standing figure, with x = 0 down the
  * middle and y from the crown (40) to the soles (870), so any saved pieces can be worn together.
  */
+import { cutOf, nearSliders } from '../engine/cut';
 import { family, LENGTH_RANGE, type Form, type Spec } from './model';
 
 export type Pt = [number, number];
@@ -12,7 +13,9 @@ export type Layer =
   | { t: 'line'; d: string; look: 'seam' | 'stitch' | 'fold' | 'light' | 'rib' | 'detail' | 'zip' }
   | { t: 'button'; x: number; y: number; r: number }
   | { t: 'art' };
-export interface Drawing { back: Layer[]; front: Layer[]; bodyPath: string; box: [number, number, number, number]; artBox: [number, number, number, number]; sizes: [string, number][] }
+export interface Drawing { back: Layer[]; front: Layer[]; bodyPath: string; box: [number, number, number, number]; artBox: [number, number, number, number]; frame: Frame }
+/** Where the drawing's own widths sit, so that it can be brought to the measurements. */
+interface Frame { half: (y: number) => number; top: number; hem: number; nx?: number; tx?: number; ty?: number; ay?: number; leg?: number }
 
 export interface BodyForm { neck: number; sh: number; chest: number; waist: number; hip: number; yNeck: number; ySh: number; yArm: number; yWaist: number; yHip: number; yCrotch: number; yKnee: number; yAnkle: number }
 export const BODIES: Record<Form, BodyForm> = {
@@ -162,10 +165,6 @@ function sleeve(s: Spec, b: BodyForm, u: Upper): SleeveShape {
   return { d, outer, inner, at, end };
 }
 
-/** A fashion figure is drawn long and narrow, so heights and widths turn into centimetres at their own rates. */
-const cm = (units: number) => Math.round(units * 0.215);
-const flat = (units: number) => Math.round(units * 0.47);
-const across = (units: number) => Math.round(units * 0.335);
 function add(list: Layer[], ...items: (Layer | false | null | undefined)[]) { for (const item of items) if (item) list.push(item); }
 const fill = (role: Role, d: string, shade: 'round' | 'sleeve' | 'none' = 'none', tone = 0): Layer => ({ t: 'fill', role, d, shade, tone });
 const line = (look: Extract<Layer, { t: 'line' }>['look'], d: string): Layer => ({ t: 'line', look, d });
@@ -478,11 +477,9 @@ function drawUpper(s: Spec, view: 'front' | 'back'): Drawing {
 
   neckLayers(s, b, u, isBack, back, front);
 
-  const sizes: [string, number][] = [['Shoulder to shoulder', across(u.T[0] * 2)], ['Chest, laid flat', flat(u.A[0] * 2)], ['Waist, laid flat', flat(u.half(wy) * 2)], ['Length from shoulder', cm(hemY - u.yN)], ['Hem, laid flat', flat(hx * 2)]];
-  if (sl) sizes.push(['Sleeve length', cm(sl.end * 285)], ['Sleeve opening', flat(sl.at(sl.end).hw * 2)]);
   const all = [...back, ...front].flatMap((l) => (l.t === 'fill' ? [l.d] : []));
   const absolute = all.filter((d) => !/[a-z]/.test(d.replace(/Z/g, '')));
-  return { back: back, front: front, bodyPath, box: box4(absolute), artBox: [-u.A[0], u.yN + 6, u.A[0], isDress ? hemY : Math.max(hemY, u.yN + 150)], sizes };
+  return { back: back, front: front, bodyPath, box: box4(absolute), artBox: [-u.A[0], u.yN + 6, u.A[0], isDress ? hemY : Math.max(hemY, u.yN + 150)], frame: { half: u.half, top: b.yNeck, hem: hemY, nx: u.nx, tx: u.T[0], ty: u.T[1], ay: u.A[1] } };
 }
 
 function drawLower(s: Spec, view: 'front' | 'back'): Drawing {
@@ -500,7 +497,7 @@ function drawLower(s: Spec, view: 'front' | 'back'): Drawing {
   const yb = top + bandH;
   let bodyPath: string;
   let half: (y: number) => number;
-  const sizes: [string, number][] = [['Waist, laid flat', flat(waistX * 2)]];
+  let leg = 0;
 
   if (isSkirt) {
     half = (y) => {
@@ -522,7 +519,6 @@ function drawLower(s: Spec, view: 'front' | 'back'): Drawing {
     if (s.topstitch) add(front, line('stitch', open(hemRun(hx * 0.99, hemY - 7, 4 + s.flare * 13, full * 7, Math.round(2 + s.flare * 4)))));
     if (s.front === 'buttons' && !isBack) for (let y = yb + 14; y < hemY - 8; y += 34) add(front, { t: 'button', x: 0, y, r: 3.4 });
     if (s.front === 'buttons' && !isBack) add(front, line('seam', `M8 ${f1(yb)}V${f1(hemY + 5 + s.flare * 12)}`));
-    sizes.push(['Hip, laid flat', flat(half(b.yHip) * 2)], ['Length from waist', cm(hemY - top)], ['Hem, laid flat', flat(hx * 2)]);
   } else {
     const crotch = b.yCrotch + 4 + s.fit * 20;
     const kneeW = 15 + s.legWidth * 31, hemW = lerp(kneeW * 0.72, kneeW * 1.75, s.legFlare);
@@ -562,7 +558,7 @@ function drawLower(s: Spec, view: 'front' | 'back'): Drawing {
     }
     if (s.hem === 'rib') { const f = (y: number): [number, number] => [out(y), inn(y)]; const [a, c] = f(hemY - 16); const cuff: Run[] = [[[a, hemY - 16], [ho - 2, hemY - 1]], [[ho - 2, hemY - 1], [(ho + hi) / 2, hemY + 4], [hi + 2, hemY]], [[hi + 2, hemY], [c, hemY - 16]], [[c, hemY - 16], [a, hemY - 16]]]; add(front, fill('trim', closed(...cuff) + closed(...cuff.map((r) => r.map(([x, y]) => [-x, y] as Pt))))); }
     else if (s.topstitch) add(front, line('stitch', both([[ho - 1, hemY - 9], [(ho + hi) / 2, hemY - 4], [hi + 1, hemY - 7]])));
-    sizes.push(['Hip, laid flat', flat((b.hip + slack) * 2)], ['Inside leg', cm(hemY - crotch)], ['Outside leg', cm(hemY - top)], ['Leg opening', flat(ho - hi)]);
+    leg = ho - hi;
   }
 
   // Waistband
@@ -577,7 +573,7 @@ function drawLower(s: Spec, view: 'front' | 'back'): Drawing {
   }
   add(front, { t: 'art' });
   const all = [...back, ...front].flatMap((l) => (l.t === 'fill' ? [l.d] : [])).filter((d) => !/[a-z]/.test(d));
-  return { back, front, bodyPath, box: box4(all), artBox: [-half(b.yHip), yb + 4, half(b.yHip), hemY], sizes };
+  return { back, front, bodyPath, box: box4(all), artBox: [-half(b.yHip), yb + 4, half(b.yHip), hemY], frame: { half, top, hem: hemY, leg } };
 }
 
 /** The same top cut off at the waistband, for wearing it tucked in. */
@@ -588,7 +584,75 @@ export function tuck(top: Spec, bottom: Spec): Spec {
   return { ...top, length: Math.min(top.length, (waist + 9 - l0) / (l1 - l0)), hem: 'plain', topstitch: false, waist: 'none', fit: Math.min(top.fit, 0.55) };
 }
 
-export function draw(s: Spec, view: 'front' | 'back' = 'front'): Drawing {
-  const f = family(s.kind);
-  return f === 'top' || f === 'dress' ? drawUpper(s, view) : drawLower(s, view);
+/** Moves every point of a path. Small parts drawn with relative steps, such as pockets, keep their shape. */
+function remap(d: string, at: (x: number, y: number) => Pt, k: number): string {
+  let x = 0, y = 0, sx = 0, sy = 0, [px, py] = at(0, 0), out = '';
+  for (const [, c, rest] of d.matchAll(/([a-zA-Z])([^a-zA-Z]*)/g)) {
+    const n = rest!.match(/-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g)?.map(Number) ?? [], C = c!.toUpperCase();
+    if (C === 'Z') { out += 'Z'; x = sx; y = sy; [px, py] = at(x, y); continue; }
+    if (c !== C) {
+      const step = C === 'H' ? n.map((v): Pt => [v, 0]) : C === 'V' ? n.map((v): Pt => [0, v]) : Array.from({ length: n.length / 2 }, (_, i): Pt => [n[i * 2]!, n[i * 2 + 1]!]);
+      out += (C === 'H' || C === 'V' ? 'l' : c) + step.map(([a, b]) => `${f1(a * k)} ${f1(b * k)}`).join(' ');
+      const jump = C === 'C' ? 3 : C === 'Q' ? 2 : 1;
+      step.forEach(([a, b], i) => { if (i % jump === jump - 1) { x += a; y += b; px += a * k; py += b * k; } });
+    } else {
+      const pts = C === 'H' ? n.map((v): Pt => [v, y]) : C === 'V' ? n.map((v): Pt => [x, v]) : Array.from({ length: n.length / 2 }, (_, i): Pt => [n[i * 2]!, n[i * 2 + 1]!]);
+      // Straight runs get a few stops, so that they follow the shape they lie on.
+      if (C === 'L' || C === 'H' || C === 'V') { out += 'L'; for (const [a, b] of pts) { for (let i = 1; i <= 4; i++) out += pair(at(lerp(x, a, i / 4), lerp(y, b, i / 4))); x = a; y = b; } }
+      else { out += C + pts.map(([a, b]) => pair(at(a, b))).join(''); const l = pts.at(-1); if (l) [x, y] = l; }
+      [px, py] = at(x, y);
+    }
+    if (C === 'M') { sx = x; sy = y; }
+  }
+  return out;
+}
+const pair = (p: Pt) => `${f1(p[0])} ${f1(p[1])} `;
+/** Units of the drawing to a centimetre. */
+/** A smooth line through a few points that never swings past them. */
+function glide(p: Pt[]): (y: number) => number {
+  const n = p.length, d = p.slice(1).map((q, i) => (q[1] - p[i]![1]) / (q[0] - p[i]![0]));
+  const m = p.map((_, i) => { const a = d[i - 1], z = d[i]; return a === undefined ? z! * 1.3 : z === undefined ? a : a * z <= 0 ? 0 : (2 * a * z) / (a + z); });
+  return (y) => {
+    if (y <= p[0]![0]) return p[0]![1];
+    if (y >= p[n - 1]![0]) return p[n - 1]![1];
+    let i = 0; while (y > p[i + 1]![0]) i++;
+    const h = p[i + 1]![0] - p[i]![0], t = (y - p[i]![0]) / h, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * p[i]![1] + (t3 - 2 * t2 + t) * h * m[i]! + (3 * t2 - 2 * t3) * p[i + 1]![1] + (t3 - t2) * h * m[i + 1]!;
+  };
+}
+export const PER_CM = 4.65;
+/** The technical drawing, in the proportions of the garment lying flat: its widths and lengths are the ones in the size chart. */
+export function draw(given: Spec, view: 'front' | 'back' = 'front'): Drawing {
+  const s = nearSliders(given), f = family(s.kind), cut = cutOf(given), up = f === 'top' || f === 'dress', b = BODIES[s.form];
+  const raw = (z: Spec) => (up ? drawUpper(z, view) : drawLower(z, view)), U = PER_CM;
+  let first = raw(s);
+  const fr = first.frame, ky = ((f === 'legs' ? cut.rise + cut.inseam : cut.length) * U) / (fr.hem - fr.top), flat = (round: number) => (round / 4) * U;
+  const base = up ? flat(cut.chest) / fr.half(fr.ay!) : flat(cut.hip) / fr.half(b.yHip);
+  // A sleeve hangs outwards on a flat garment, so its own length sets how far down the arm it is drawn.
+  if (up && s.sleeve > 0.02) {
+    const from = armAt(b, 0).p, long = (t: number) => { const { p } = armAt(b, t); return Math.hypot((p[0] - from[0]) * base, (p[1] - from[1]) * ky); };
+    let a = 0.1, z = 1.8; for (let i = 0; i < 18; i++) { const c = (a + z) / 2; if (long(c) < cut.sleeve * U) a = c; else z = c; }
+    first = raw({ ...s, sleeve: Math.max(0.03, (a - 0.27) / 0.75) });
+  }
+  // A very full hem would lie wider than any page, so past a point it is drawn falling in folds.
+  const wide = flat(cut.hem), hem = f === 'legs' ? 0 : wide > 170 ? 170 + (wide - 170) * 0.45 : wide;
+  const legEdge = f === 'legs' ? fr.half(fr.hem) * ((cut.legHem / 2) * U) / fr.leg! : 0;
+  const marks: Pt[] = up
+    ? [[fr.ay!, flat(cut.chest)], ...(b.yWaist < fr.hem - 25 ? [[b.yWaist, flat(cut.waist)] as Pt] : []), ...(f === 'dress' || s.kind === 'coat' ? [[b.yHip, flat(cut.hip)] as Pt] : []), [fr.hem, hem]]
+    : f === 'skirt' ? [[fr.top, flat(cut.waist)], [b.yHip, flat(cut.hip)], [fr.hem, hem]]
+      : [[fr.top, flat(cut.waist)], [b.yHip, flat(cut.hip)], ...(fr.hem > b.yKnee + 40 ? [[b.yKnee, legEdge + ((cut.knee - cut.legHem) / 4) * U] as Pt] : []), [fr.hem, legEdge]];
+  const rates = marks.map(([y, w]): Pt => [y, w / fr.half(y)]);
+  const side = up ? null : glide(marks);
+  const rate = (y: number) => { if (side) return side(y) / fr.half(y); if (y <= rates[0]![0]) return rates[0]![1]; for (let i = 1; i < rates.length; i++) { const a = rates[i - 1]!, z = rates[i]!; if (y <= z[0]) return lerp(a[1], z[1], ease((y - a[0]) / (z[0] - a[0]))); } return rates.at(-1)![1]; };
+  const nx = fr.nx ?? 1, neck = (cut.neckWidth / 2) * U, sh = Math.max(neck + 12, (cut.shoulder / 2) * U);
+  const at = (x: number, y: number): Pt => {
+    const m = Math.abs(x), h = fr.half(y), low = m <= h ? m * rate(y) : h * rate(y) + (m - h) * base;
+    let w = low;
+    if (up && y < fr.ay!) { const top = m <= nx ? (m / nx) * neck : m <= fr.tx! ? lerp(neck, sh, (m - nx) / (fr.tx! - nx)) : sh + (m - fr.tx!) * base; w = lerp(top, low, ease((y - fr.ty!) / (fr.ay! - fr.ty!))); }
+    return [Math.sign(x) * w, fr.top + (y - fr.top) * ky];
+  };
+  const go = (d: string) => remap(d, at, 1.35), layers = (list: Layer[]): Layer[] => list.map((l) => { if (l.t === 'fill' || l.t === 'line') return { ...l, d: go(l.d) }; if (l.t !== 'button') return l; const [x, y] = at(l.x, l.y); return { ...l, x, y, r: l.r * 1.25 }; });
+  const back = layers(first.back), front = layers(first.front), [ax, ay, ax1, ay1] = first.artBox;
+  const paths = [...back, ...front].flatMap((l) => (l.t === 'fill' && !/[a-z]/.test(l.d) ? [l.d] : []));
+  return { back, front, bodyPath: go(first.bodyPath), box: box4(paths), artBox: [ax * base, at(0, ay)[1], ax1 * base, at(0, ay1)[1]], frame: first.frame };
 }
