@@ -1,7 +1,8 @@
 /** The whole studio, kept in one record on this device. */
 import { useSyncExternalStore } from 'react';
 import { getRecord, openStore, putRecord } from '@freeappstore/sdk/persist';
-import { EMPTY, isStudio, newId, nextNumber, KIND_NAMES, type Look, type Piece, type Spec, type Studio } from './model';
+import { EMPTY, isStudio, newId, nextNumber, KIND_NAMES, letGo, type Look, type Piece, type Spec, type Studio } from './model';
+import { FITTING, type Fitting } from '../pattern/sizes';
 
 interface State { studio: Studio; status: 'loading' | 'ready' | 'unreadable'; saving: boolean; past: Spec[]; future: Spec[] }
 let state: State = { studio: EMPTY, status: 'loading', saving: true, past: [], future: [] };
@@ -73,7 +74,8 @@ let lastGroup = '', lastAt = 0;
 /** Changes the design. Changes in the same group in quick succession undo together. */
 export function edit(patch: Partial<Spec>, group = '') {
   const { draft } = state.studio;
-  const spec = { ...draft.spec, ...patch };
+  const spec = { ...draft.spec, ...letGo(draft.spec, patch) };
+  if (spec.cm === undefined) delete spec.cm;
   if (JSON.stringify(spec) === JSON.stringify(draft.spec)) return;
   const now = Date.now();
   const join = group !== '' && group === lastGroup && now - lastAt < 900 && state.past.length > 0;
@@ -102,6 +104,10 @@ export function unsaved(s: State = state): boolean {
   const piece = openPiece(s.studio);
   return piece ? JSON.stringify(piece.spec) !== JSON.stringify(s.studio.draft.spec) : s.past.length > 0;
 }
+
+/* ---------- sizes and patterns ---------- */
+export const fittingOf = (s: Studio): Fitting => s.fitting ?? FITTING;
+export const setFitting = (patch: Partial<Fitting>) => update((s) => ({ ...s, fitting: { ...fittingOf(s), ...patch } }));
 
 /* ---------- pieces and looks ---------- */
 
