@@ -8,7 +8,7 @@ export const FRONT_NAMES: Record<Spec['front'], string> = { plain: 'Closed', hal
 export const POCKET_NAMES: Record<Spec['pocket'], string> = { none: 'None', chest: 'Chest', patch: 'Patch', flap: 'Flap', kangaroo: 'Front pouch' };
 export const WAIST_NAMES: Record<Spec['waist'], string> = { none: 'Plain', seam: 'Seam', belt: 'Tie belt', elastic: 'Elastic' };
 export const PATTERN_NAMES: Record<Spec['pattern'], string> = {
-  none: 'Plain', stripes: 'Stripes', breton: 'Sailor stripe', pinstripe: 'Pinstripe', gingham: 'Gingham', tartan: 'Tartan', windowpane: 'Windowpane', houndstooth: 'Houndstooth', dots: 'Dots',
+  none: 'Plain', stripes: 'Stripes', breton: 'Sailor stripe', pinstripe: 'Pinstripe', gingham: 'Gingham', tartan: 'Tartan', windowpane: 'Window check', houndstooth: 'Dogtooth', dots: 'Dots',
   zigzag: 'Zigzag', diamonds: 'Diamonds', waves: 'Waves', flowers: 'Flowers', leaves: 'Leaves', leopard: 'Leopard', camo: 'Camouflage', stars: 'Stars', terrazzo: 'Terrazzo',
 };
 export const MEASURE_NAMES: Record<Measure, string> = {

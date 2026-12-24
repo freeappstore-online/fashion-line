@@ -33,8 +33,8 @@ export function SaveDialog({ open, onClose, onSaved }: { open: boolean; onClose:
 type Mode = 'dressed' | 'pattern' | 'drawing';
 const TABS = [['styles', 'Styles'], ['cut', 'Cut'], ['measure', 'Measure'], ['fabric', 'Fabric'], ['colour', 'Colour'], ['print', 'Print'], ['artwork', 'Artwork']].map(([id, label]) => ({ key: id!, label: label! }));
 const useWide = (q: string) => { const [on, setOn] = useState(() => matchMedia(q).matches); useEffect(() => { const m = matchMedia(q), f = () => setOn(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [q]); return on; };
-const STAGE = 'h-[min(46dvh,26rem)] min-h-64 w-full rounded-lg min-[700px]:h-[calc(100dvh-13.500rem)] lg:h-[calc(100dvh-9.500rem)]';
-const PANEL = 'min-w-0 lg:h-[calc(100dvh-5.500rem)] lg:overflow-y-auto lg:pr-2';
+const STAGE = 'h-[min(46dvh,26rem)] min-h-64 w-full rounded-lg min-[700px]:h-[calc(100dvh-13.500rem)] lg:h-[calc(100dvh-14.750rem)]';
+const PANEL = 'min-w-0 lg:h-[calc(100dvh-7.250rem)] lg:overflow-y-auto lg:pr-2';
 
 export function Studio({ go }: { go: (href: string) => void }) {
   const state = useStudio();
