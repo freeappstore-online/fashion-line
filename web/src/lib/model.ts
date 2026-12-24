@@ -1,5 +1,8 @@
 /** What a design is made of, the starting cuts, and the checks on saved data. */
 
+import type { Measure } from '../engine/cut';
+import { BODY_KEYS, type Fitting, SIZE_NAMES } from '../pattern/sizes';
+
 export const KINDS = ['tee', 'shirt', 'jumper', 'hoodie', 'jacket', 'coat', 'dress', 'skirt', 'trousers', 'shorts'] as const;
 export type Kind = (typeof KINDS)[number];
 export type Family = 'top' | 'dress' | 'skirt' | 'legs';
@@ -15,7 +18,7 @@ export const POCKETS = ['none', 'chest', 'patch', 'flap', 'kangaroo'] as const;
 export const WAISTS = ['none', 'seam', 'belt', 'elastic'] as const;
 export const PLEATS = ['none', 'knife', 'gathered'] as const;
 export const LEG_POCKETS = ['none', 'side', 'cargo'] as const;
-export const FABRICS = ['cotton', 'linen', 'denim', 'knit', 'corduroy', 'leather', 'silk', 'fleece'] as const;
+export const FABRICS = ['cotton', 'linen', 'denim', 'knit', 'corduroy', 'leather', 'silk', 'fleece', 'tweed', 'velvet', 'herringbone', 'own'] as const;
 export const PATTERNS = [
   'none', 'stripes', 'breton', 'pinstripe', 'gingham', 'tartan', 'windowpane', 'houndstooth', 'dots', 'zigzag',
   'diamonds', 'waves', 'flowers', 'leaves', 'leopard', 'camo', 'stars', 'terrazzo',
@@ -73,6 +76,11 @@ export interface Spec {
   artSize: number;
   artAngle: number;
   artSide: 'front' | 'back';
+  /** A photograph of a real cloth, and the width in cm that it shows. */
+  clothPicture?: string;
+  clothWide?: number;
+  /** Measurements typed in by hand, in cm. Anything left out follows the sliders. */
+  cm?: Partial<Record<Measure, number>>;
 }
 
 export interface Piece {
@@ -118,6 +126,8 @@ export interface Studio {
   pieces: Piece[];
   looks: Look[];
   draft: Draft;
+  /** Added in version 2, so older saves do not have it. */
+  fitting?: Fitting;
 }
 
 export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'One size'];
@@ -183,8 +193,8 @@ export const newId = () => Math.random().toString(36).slice(2, 9) + Date.now().t
 
 export function swap(kind: Kind, from: Spec): Spec {
   // Changing the garment keeps the colours, cloth and artwork, and takes the new garment's cut.
-  const keep = (({ form, body, sleeves, trim, detail, fabric, pattern, patternColour, patternColour2, patternScale, patternAngle, patternOn, art, artText, artFont, artMotif, artPicture, artColour, artX, artY, artSize, artAngle, artSide }: Spec) =>
-    ({ form, body, sleeves, trim, detail, fabric, pattern, patternColour, patternColour2, patternScale, patternAngle, patternOn, art, artText, artFont, artMotif, artPicture, artColour, artX, artY, artSize, artAngle, artSide }))(from);
+  const keep = (({ form, body, sleeves, trim, detail, fabric, pattern, patternColour, patternColour2, patternScale, patternAngle, patternOn, art, artText, artFont, artMotif, artPicture, artColour, artX, artY, artSize, artAngle, artSide, clothPicture, clothWide }: Spec) =>
+    ({ form, body, sleeves, trim, detail, fabric, pattern, patternColour, patternColour2, patternScale, patternAngle, patternOn, art, artText, artFont, artMotif, artPicture, artColour, artX, artY, artSize, artAngle, artSide, ...(clothPicture ? { clothPicture, clothWide } : {}) }))(from);
   return { ...START[kind], ...keep };
 }
 
@@ -197,6 +207,19 @@ export const PALETTES: { name: string; colours: string[] }[] = [
   { name: 'Clay', colours: ['#f1e2d3', '#dcb796', '#c07f5a', '#9c4f36', '#6d3527', '#3b221b'] },
   { name: 'Neon night', colours: ['#23263a', '#4b2fd6', '#e0348c', '#ff6a3d', '#c8f04a', '#28d3c4'] },
 ];
+
+/** Changing a slider or a shape lets go of the measurements it decides, so the two never disagree. */
+const RULES: Partial<Record<keyof Spec, Measure[]>> = {
+  fit: ['chest', 'waist', 'hip', 'shoulder', 'thigh', 'bicep'], length: ['length', 'inseam', 'legHem'], sleeve: ['sleeve', 'cuff'], sleeveWidth: ['bicep', 'cuff'], sleeveStyle: ['cuff'], cuff: ['cuff'],
+  flare: ['hem'], rise: ['rise'], legWidth: ['thigh', 'knee', 'legHem'], legFlare: ['legHem'], neck: ['neckWidth', 'neckDrop', 'neckBack'], form: [],
+};
+export function letGo(s: Spec, patch: Partial<Spec>): Partial<Spec> {
+  if (!s.cm || 'cm' in patch) return patch;
+  if (patch.form && patch.form !== s.form) return { ...patch, cm: undefined };
+  const cm = { ...s.cm };
+  for (const k of Object.keys(patch) as (keyof Spec)[]) for (const m of RULES[k] ?? []) delete cm[m];
+  return { ...patch, cm: Object.keys(cm).length ? cm : undefined };
+}
 
 const pick = <T,>(list: readonly T[], r: () => number): T => list[Math.floor(r() * list.length)]!;
 
@@ -211,7 +234,7 @@ export function surprise(from: Spec, r: () => number = Math.random): Spec {
   const fam = family(kind);
   const base = START[kind];
   const next: Spec = {
-    ...from, body, sleeves: r() < 0.7 ? body : pick(others, r), trim, detail: pick(others, r),
+    ...from, cm: undefined, body, sleeves: r() < 0.7 ? body : pick(others, r), trim, detail: pick(others, r),
     fit: r() * 0.9, length: fam === 'legs' && kind === 'trousers' ? 0.7 + r() * 0.3 : r(), flare: fam === 'top' ? r() * 0.4 : r(),
     pattern: r() < 0.45 ? 'none' : pick(PATTERNS.slice(1), r), patternColour, patternColour2: pick(others, r),
     patternScale: 0.2 + r() * 0.6, patternAngle: r() < 0.8 ? 0 : 0.125, patternOn: r() < 0.75 ? 'all' : pick(['body', 'sleeves'] as const, r),
@@ -244,14 +267,20 @@ const CHOICES: Partial<Record<keyof Spec, readonly string[]>> = {
 };
 const COLOURS: (keyof Spec)[] = ['body', 'sleeves', 'trim', 'detail', 'patternColour', 'patternColour2', 'artColour'];
 
+const numbers = (v: unknown, low: number, high: number) => v === undefined || (isObject(v) && Object.values(v).every((n) => n === undefined || (typeof n === 'number' && n >= low && n <= high)));
+const photo = (v: unknown) => v === '' || (typeof v === 'string' && v.length < 1_500_000 && PICTURE.test(v));
+
 export function isSpec(v: unknown): v is Spec {
   if (!isObject(v)) return false;
+  // Measurements and cloth photos came with version 2; designs saved before it open without them.
+  if (!numbers(v.cm, 0, 600) || (v.clothPicture !== undefined && !photo(v.clothPicture))) return false;
+  if (v.clothWide !== undefined && !(typeof v.clothWide === 'number' && v.clothWide >= 1 && v.clothWide <= 300)) return false;
   return (Object.keys(BASE) as (keyof Spec)[]).every((key) => {
     const value = v[key];
     const list = CHOICES[key];
     if (list) return inList(list, value);
     if (COLOURS.includes(key)) return typeof value === 'string' && COLOUR.test(value);
-    if (key === 'artPicture') return value === '' || (typeof value === 'string' && value.length < 1_500_000 && PICTURE.test(value));
+    if (key === 'artPicture') return photo(value);
     if (key === 'artText') return text(value, 60);
     if (typeof BASE[key] === 'boolean') return typeof value === 'boolean';
     return typeof value === 'number' && value >= 0 && value <= 1;
@@ -271,10 +300,13 @@ export function isLook(v: unknown): v is Look {
     link(v.top) && link(v.bottom) && link(v.dress) && link(v.outer) && typeof v.tucked === 'boolean' && typeof v.made === 'number';
 }
 
+const isFitting = (v: unknown) => v === undefined || (isObject(v) && inList([...SIZE_NAMES, 'own'], v.size) && inList(['cm', 'in'], v.unit) && inList(['A4', 'Letter', 'A0'], v.paper) &&
+  typeof v.seam === 'number' && v.seam >= 0 && v.seam <= 5 && isObject(v.own) && Object.keys(v.own).every((k) => inList(BODY_KEYS, k)) && numbers(v.own, 0, 300));
+
 export function isStudio(v: unknown): v is Studio {
   return isObject(v) && text(v.brand, 60) && text(v.tagline, 120) && Array.isArray(v.collections) && v.collections.every((c) => text(c, 80)) &&
     Array.isArray(v.pieces) && v.pieces.every(isPiece) && Array.isArray(v.looks) && v.looks.every(isLook) &&
-    isObject(v.draft) && isSpec(v.draft.spec) && link(v.draft.pieceId);
+    isObject(v.draft) && isSpec(v.draft.spec) && link(v.draft.pieceId) && isFitting(v.fitting);
 }
 
 export const FIRST_LOOK = (): Look => ({
