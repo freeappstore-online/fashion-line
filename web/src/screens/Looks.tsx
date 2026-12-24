@@ -8,6 +8,9 @@ import { Button, Choice, Field, Icon, ICONS, Page, Switch } from '../ui';
 import { Shot } from '../view/Shot';
 import { Viewport } from '../view/Viewport';
 
+/** Shop window grey and charcoal first, then the skin tones. */
+const MANNEQUINS = ['#d7d4d0', '#38383c', ...SKINS];
+
 const SLOTS: [Slot, string][] = [['outer', 'Jackets and coats'], ['top', 'Tops'], ['bottom', 'Bottoms'], ['dress', 'Dresses']];
 const wear = (look: Look, slot: Slot, id: string | null): Look => ({ ...look, [slot]: look[slot] === id ? null : id, ...(slot === 'dress' && id && look.dress !== id ? { top: null, bottom: null } : {}), ...((slot === 'top' || slot === 'bottom') && id ? { dress: null } : {}) });
 
@@ -21,7 +24,7 @@ let kept: Look | null = null;
 
 export function Looks({ go }: { go: (href: string) => void }) {
   const { studio } = useStudio();
-  const [look, setLookState] = useState<Look>(() => (kept ??= FIRST_LOOK()));
+  const [look, setLookState] = useState<Look>(() => (kept ??= { ...FIRST_LOOK(), skin: MANNEQUINS[0]! }));
   const [tab, setTab] = useState<'clothes' | 'model'>('clothes');
   const [gone, setGone] = useState<(() => void) | null>(null);
   const toast = useToast();
@@ -66,7 +69,7 @@ export function Looks({ go }: { go: (href: string) => void }) {
           ) : (
             <>
               <Choice label="Cut and body" value={look.form} options={[['women', "Women's"], ['men', "Men's"]]} onPick={(form) => set({ form })} />
-              <fieldset className="m-0 border-0 p-0"><legend className="mb-1.5 p-0 text-sm font-semibold text-muted">Mannequin colour</legend><div className="grid grid-cols-6 gap-1.5">{SKINS.map((c, i) => <button key={c} type="button" aria-label={`Colour ${i + 1} of ${SKINS.length}`} aria-pressed={look.skin === c} onClick={() => set({ skin: c })} className={`min-h-11 cursor-pointer rounded-lg p-0 ${look.skin === c ? 'border-4 border-ink' : 'border border-line-strong'}`} style={{ background: c }} />)}</div></fieldset>
+              <fieldset className="m-0 border-0 p-0"><legend className="mb-1.5 p-0 text-sm font-semibold text-muted">Mannequin colour</legend><div className="grid grid-cols-4 gap-1.5">{MANNEQUINS.map((c, i) => <button key={c} type="button" aria-label={`Colour ${i + 1} of ${MANNEQUINS.length}`} aria-pressed={look.skin === c} onClick={() => set({ skin: c })} className={`min-h-11 cursor-pointer rounded-lg p-0 ${look.skin === c ? 'border-4 border-ink' : 'border border-line-strong'}`} style={{ background: c }} />)}</div></fieldset>
             </>
           )}
         </div>

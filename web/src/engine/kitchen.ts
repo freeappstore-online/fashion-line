@@ -2,12 +2,15 @@
 import type { Form, Spec } from '../lib/model';
 import { bodyField, bodyMesh, SHAPES, type Field } from './body';
 import { clear, fall, press, rig, under, type Under } from './drape';
+import { figureMesh } from './figure';
 import { garment, type Garment } from './garment';
 import { carry, sew, type Sewn } from './mesh';
 import { directions, expose, LIN, normals, render, type Camera, type Mesh, type Shot } from './render';
 import { finishOf, paint, rgb, type Paints } from './surface';
 import { trims } from './trims';
 import { shapeKey, type Stage, type View } from './view';
+import { even, refine, soften } from './refine';
+import { squeeze } from './wrinkle';
 
 
 export interface Layer { spec: Spec; paints: Paints; /** Changes whenever the pictures in `paints` do. */ stamp: string }
@@ -26,15 +29,17 @@ class Shelf<T> {
 interface Hung { net: Sewn; nor: Float32Array }
 interface Scene { meshes: Mesh[]; box: [number, number, number, number]; dirs: Float32Array; big: boolean }
 
+interface Shape { all: Field; trunk: Field; /** Quick and fine mannequin */ mesh: ReturnType<typeof bodyMesh>; fine?: ReturnType<typeof bodyMesh> }
+
 export class Kitchen {
   private rough = new Shelf<Sewn>(16);
   private hung = new Shelf<Hung>(12);
   private made = new Shelf<Scene>(4);
-  private figures: Partial<Record<Form, { all: Field; trunk: Field; mesh: ReturnType<typeof bodyMesh> }>> = {};
+  private figures: Partial<Record<Form, Shape>> = {};
   /** `pause` lets newer orders in, and throws when this one is no longer wanted. */
   constructor(private pause: () => Promise<void> = async () => {}) {}
 
-  figure(form: Form) { const all = this.figures[form]?.all; if (!all) { const f = bodyField(form); this.figures[form] = { all: f, trunk: bodyField(form, 1.25, false), mesh: bodyMesh(f) }; } return this.figures[form]!; }
+  figure(form: Form): Shape { const all = this.figures[form]?.all; if (!all) { const f = bodyField(form); this.figures[form] = { all: f, trunk: bodyField(form, 1.25, false), mesh: bodyMesh(f) }; } return this.figures[form]!; }
 
   /** The cloth as it leaves the drape, before pressing. The first look is the coarse drape carried over to a finer net and settled for a moment. */
   private async loose(g: Garment, key: string, stage: Stage | -1): Promise<Sewn> {
@@ -87,7 +92,7 @@ export class Kitchen {
     for (const [n, w] of worn.entries()) {
       const s = w.g.spec, P = w.hung.net.pos, painted = paint(w.g, w.layer.paints, dots);
       await this.pause();
-      cloth.push({ maps: painted.maps, pos: P, nor: w.hung.nor, tri: w.hung.net.tri, uv: w.hung.net.uv, piece: w.hung.net.piece, finishes: w.g.pattern.panels.map(() => finishOf(s)), colour: rgb(s.body).map((v) => LIN[Math.round(v)]!) as [number, number, number], back: (o.tucked && rank(s) === 1 ? worn.length : worn.length - 1 - n) * BACK[stage] * 0.4 });
+      cloth.push({ maps: painted.maps, pos: P, nor: w.hung.nor, tri: w.hung.net.tri, uv: w.hung.net.uv, piece: w.hung.net.piece, tight: stage ? squeeze(P, w.hung.net.tri, w.hung.net.uv, w.hung.net.piece) : undefined, creases: CREASES[s.fabric], finishes: w.g.pattern.panels.map(() => finishOf(s)), colour: rgb(s.body).map((v) => LIN[Math.round(v)]!) as [number, number, number], back: (o.tucked && rank(s) === 1 ? worn.length : worn.length - 1 - n) * BACK[stage] * 0.4 });
       const bits = trims(w.g, w.hung.net, w.hung.nor, f.all, painted, w.layer.paints, dots), low = o.tucked && rank(s) === 1 ? worn.find((q) => rank(q.g.spec) === 0) : undefined;
       let line = -1e9; if (low) { const Q = low.hung.net.pos; for (let i = 1; i < Q.length; i += 3) line = Math.max(line, Q[i]!); }
       // Buttons that went inside with the shirt
@@ -95,11 +100,14 @@ export class Kitchen {
       for (let i = 0; i < P.length; i += 3) { box[0] = Math.min(box[0], P[i]!); box[2] = Math.max(box[2], P[i]!); box[1] = Math.min(box[1], P[i + 1]!); box[3] = Math.max(box[3], P[i + 1]!); }
       await this.pause();
     }
-    if (o.whole || !worn.length) { const b = SHAPES[o.form]; box[0] = Math.min(box[0], -28); box[2] = Math.max(box[2], 28); box[1] = Math.min(box[1], 2); box[3] = Math.max(box[3], b.neckY + 6); }
-    const skin = o.skin ? (rgb(o.skin).map((v) => LIN[Math.round(v)]!) as [number, number, number]) : ([0.62, 0.6, 0.57] as [number, number, number]);
-    const meshes = [...(o.hideBody ? [] : [{ ...f.mesh, finishes: [{ gloss: 0.25, fuzz: 0, thin: 0, weave: 'none' as const }], colour: skin, back: BACK[stage] }]), ...cloth, ...extra], big = stage === 2, dirs = directions(big ? 96 : 40);
+    if (o.whole || !worn.length) { const b = SHAPES[o.form]; box[0] = Math.min(box[0], -28); box[2] = Math.max(box[2], 28); box[1] = Math.min(box[1], 2); box[3] = Math.max(box[3], b.height + 3); }
+    // The finer mannequin takes a moment to shape, so the first quick look goes without.
+    if (!o.hideBody && stage > 0 && !f.fine) { f.fine = figureMesh(o.form); await this.pause(); }
+    const skin = o.skin ? (rgb(o.skin).map((v) => LIN[Math.round(v)]!) as [number, number, number]) : ([0.68, 0.66, 0.63] as [number, number, number]);
+    const meshes = [...(o.hideBody ? [] : [{ ...(stage ? covered(f.fine!, o.form, cloth) : f.mesh), finishes: [{ gloss: 0.25, fuzz: 0, thin: 0, weave: 'none' as const }], colour: skin, back: BACK[stage] }]), ...cloth, ...extra], big = stage === 2, dirs = directions(big ? 96 : 40);
     expose(meshes, dirs, big ? 288 : 144);
     await this.pause();
+    if (big) { if (!o.hideBody) { soften(meshes[0]!, 2); even(meshes[0]!, 2.2); } for (let i = o.hideBody ? 0 : 1, n = i + cloth.length; i < n; i++) { soften(meshes[i]!, 1); meshes[i] = refine(meshes[i]!); await this.pause(); } }
     return this.made.set(id, { meshes, box, dirs, big });
   }
 
@@ -110,6 +118,33 @@ export class Kitchen {
     return render(s.meshes, s.dirs, cam, w, h, { fine: sharp > 1 });
   }
 }
+/** The mannequin without the part of each arm that is inside a sleeve, so no thumb comes through a cuff. */
+function covered(b: ReturnType<typeof bodyMesh>, form: Form, cloth: Mesh[]): ReturnType<typeof bodyMesh> {
+  const s = SHAPES[form], e = s.elbow, w = s.wrist, l = Math.hypot(w[0] - e[0], w[1] - e[1], w[2] - e[2]), D = [(w[0] - e[0]) / l, (w[1] - e[1]) / l, (w[2] - e[2]) / l] as const;
+  // How far down the arm a point is, counted from the elbow; nothing for points that are not near the arm
+  const down = (x: number, y: number, z: number, wide: number) => { const X = Math.abs(x) - e[0], Y = y - e[1], Z = z - e[2], t = X * D[0] + Y * D[1] + Z * D[2]; return t < 0 || Math.hypot(X - D[0] * t, Y - D[1] * t, Z - D[2] * t) > wide ? -1 : t; };
+  const ring = new Float32Array(8).fill(-1);
+  for (const m of cloth) for (let i = 0; i < m.pos.length; i += 3) { const x = m.pos[i]!, y = m.pos[i + 1]!, z = m.pos[i + 2]!, t = down(x, y, z, 14); if (t < 0) continue; const a = Math.floor((Math.atan2(z - e[2] - D[2] * t, Math.abs(x) - e[0] - D[0] * t) / Math.PI + 1) * 4) & 7; if (t > ring[a]!) ring[a] = t; }
+  const cuff = Math.min(...ring) - 0.8, last = Math.max(...ring);
+  if (cuff < 3) return b;
+  // The opening of the sleeve: its middle, and how wide it is each way
+  const open: [number, number][] = []; let cx = 0, cz = 0;
+  for (const m of cloth) for (let i = 0; i < m.pos.length; i += 3) { const x = Math.abs(m.pos[i]!), y = m.pos[i + 1]!, z = m.pos[i + 2]!, t = down(x, y, z, 14); if (t < cuff - 1.5) continue; open.push([x - e[0] - D[0] * t, z - e[2] - D[2] * t]); }
+  for (const q of open) { cx += q[0] / open.length; cz += q[1] / open.length; }
+  const wide = new Float32Array(16).fill(1e9); for (const q of open) { const a = Math.floor((Math.atan2(q[1] - cz, q[0] - cx) / Math.PI + 1) * 8) & 15; wide[a] = Math.min(wide[a]!, Math.hypot(q[0] - cx, q[1] - cz)); }
+  const T: number[] = [], P = Float32Array.from(b.pos), inside = (i: number) => { const t = down(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!, 9); return t >= 0 && t < cuff; };
+  // What comes out of the sleeve first fits through it
+  for (let i = 0; i < P.length; i += 3) {
+    const sg = P[i]! < 0 ? -1 : 1, x = P[i]! * sg, t = down(x, P[i + 1]!, P[i + 2]!, 9); if (t < cuff - 2 || t > last + 4) continue;
+    const ax = x - e[0] - D[0] * t - cx, az = P[i + 2]! - e[2] - D[2] * t - cz, r = Math.hypot(ax, az), a = (Math.atan2(az, ax) / Math.PI + 1) * 8 - 0.5, k = Math.floor(a), room = Math.min(wide[(k + 16) & 15]!, wide[(k + 1) & 15]!, wide[(k + 15) & 15]!) - 0.7;
+    if (room > 50 || r <= room || room < 0.5) continue;
+    const w = Math.min(1, Math.max(0, (last + 4 - t) / 3.4)), f = (room / r - 1) * w * w * (3 - 2 * w); P[i] = P[i]! + sg * ax * f; P[i + 2] = P[i + 2]! + az * f;
+  }
+  for (let t = 0; t < b.tri.length; t += 3) if (!inside(b.tri[t]!) && !inside(b.tri[t + 1]!) && !inside(b.tri[t + 2]!)) T.push(b.tri[t]!, b.tri[t + 1]!, b.tri[t + 2]!);
+  return { ...b, pos: P, tri: Uint32Array.from(T) };
+}
+/** How far apart small creases are in each cloth (cm), and how deep. Thick cloth makes few and round ones, thin cloth many. */
+const CREASES: Record<Spec['fabric'], [number, number]> = { cotton: [2.1, 1], linen: [1.7, 1.35], denim: [2.8, 1], knit: [3.6, 0.6], corduroy: [3, 0.8], leather: [2.4, 1.1], silk: [3.4, 0.32], fleece: [4, 0.7], tweed: [3.8, 0.55], velvet: [2.8, 0.8], herringbone: [3.6, 0.55], own: [2.4, 0.9] };
 /** What lies closest to the body. */
 const rank = (s: Spec) => (s.kind === 'skirt' || s.kind === 'trousers' || s.kind === 'shorts' ? 0 : s.kind === 'dress' ? 1.5 : s.kind === 'jacket' || s.kind === 'coat' ? 2 : 1);
 
