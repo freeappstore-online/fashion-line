@@ -1,4 +1,4 @@
-import { Modal, PageHeader, Tabs, useToast } from '@freeappstore/sdk/ui';
+import { Modal, PageHeader, useToast } from '@freeappstore/sdk/ui';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Flat } from '../art/Garment';
@@ -76,7 +76,9 @@ export function Studio({ go }: { go: (href: string) => void }) {
         <div className={`${PANEL} py-2 lg:order-1`}>
           {mode === 'pattern' && !roomy ? <div id="pattern-side" /> : null}
           <div className={mode === 'pattern' && !roomy ? 'hidden' : ''}>
-            <Tabs tabs={TABS.filter((t) => !roomy || t.key !== 'measure')} active={now} onChange={setTab} />
+            <div role="group" aria-label="What to change" className={`grid gap-1 rounded-xl bg-panel p-1 ${roomy ? 'grid-cols-3' : 'grid-cols-4'}`}>
+              {TABS.filter((t) => !roomy || t.key !== 'measure').map((t) => <button key={t.key} type="button" aria-pressed={now === t.key} onClick={() => setTab(t.key)} className={`min-h-11 min-w-0 cursor-pointer whitespace-nowrap rounded-lg border-0 px-1 text-sm font-semibold ${now === t.key ? 'bg-ink text-paper' : 'bg-transparent text-ink hover:bg-paper'}`}>{t.label}</button>)}
+            </div>
             <div className="pt-4">
               {now === 'styles' ? <StylesTab s={s} onPick={start} /> : now === 'cut' ? <CutTab s={s} /> : now === 'measure' ? <MeasureTab s={s} /> : now === 'fabric' ? <FabricTab s={s} unit={unit} /> : now === 'colour' ? <ColourTab s={s} mine={mine} /> : now === 'print' ? <PrintTab s={s} mine={mine} unit={unit} /> : <ArtTab s={s} mine={mine} unit={unit} onSide={(v) => { setSide(v); }} />}
             </div>
