@@ -56,16 +56,16 @@
 @layer base {
 :root {
   --paper: #ffffff;
-  --ink: #1f1b24;
-  --muted: #625c6a;
-  --line: #e2dee6;
-  --line-strong: #bdb6c4;
-  --panel: #f7f5f8;
+  --ink: #18191c;
+  --muted: #5a5d66;
+  --line: #dfe0e4;
+  --line-strong: #b3b6bd;
+  --panel: #f4f5f6;
   --success: #15803d;
   --warning: #b45309;
   --danger: #c02626;
   --accent: #b4185f;
-  --paper-deep: #efecf1;
+  --paper-deep: #ebecee;
   --ink-strong: var(--ink);
   --panel-glass: rgba(255, 255, 255, 0.8);
   --popover: var(--paper);
@@ -85,10 +85,10 @@
   --radius: 0.75rem;
   --radius-sm: 0.5rem;
   --radius-lg: 1rem;
-  --shadow: 0 12px 28px rgba(45, 28, 52, 0.08);
+  --shadow: 0 12px 28px rgba(24, 25, 28, 0.08);
   --shadow-lg: var(--shadow);
   /* The backdrop behind every garment: neutral, so colours read true. */
-  --stage: #eceaee;
+  --stage: #e8e9eb;
   --font-display: "Fraunces", Georgia, serif;
   font-family: "Manrope", system-ui, sans-serif;
 }
@@ -96,17 +96,17 @@
 /* Dark mode: the SDK sets data-theme="dark" on <html>. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #17141b;
-  --ink: #f3eff5;
-  --muted: #b1a9ba;
-  --line: #35303c;
-  --line-strong: #575060;
-  --panel: #211d27;
+  --paper: #151619;
+  --ink: #f1f2f4;
+  --muted: #a9acb5;
+  --line: #303238;
+  --line-strong: #555861;
+  --panel: #1f2024;
   --success: #4ade80;
   --warning: #fbbf24;
   --danger: #f87171;
-  --paper-deep: #100e13;
-  --panel-glass: rgba(33, 29, 39, 0.85);
+  --paper-deep: #0f1012;
+  --panel-glass: rgba(31, 32, 36, 0.85);
   --accent: #ff8fbb;
   --accent-soft: #4a1c33;
   --accent-deep: #ffc4db;
@@ -117,7 +117,7 @@
   --mint-soft: #022c22;
   --mint-deep: #a7f3d0;
   --shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
-  --stage: #cbc6d0;
+  --stage: #c9cbd0;
 }
 
 /* Shell text preferences scale rem-based typography without blocking zoom. */
@@ -140,7 +140,8 @@ body {
 h1,
 h2,
 h3 {
-  font-family: var(--font-display);
+  font-family: inherit;
+  letter-spacing: -0.01em;
 }
 html { overflow-wrap: anywhere; }
 /* No bottom inset: the Shell pads the bottom itself (its status bar, or the frame). */
