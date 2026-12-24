@@ -8,10 +8,9 @@ import { Dressed, FIGURE_BOX } from './Figure';
 import { frame, GarmentPart } from './Garment';
 
 /* Sheets are always drawn on white paper, whatever the screen theme. */
-const SERIF = "Georgia, 'Times New Roman', serif", SANS = "'Helvetica Neue', Arial, sans-serif";
 const INK = '#1f1b24', SOFT = '#6b6573', RULE = '#d8d3dc', STAGE = '#f1eff3';
 type T = { x: number; y: number; size?: number; children: string; soft?: boolean; bold?: boolean; serif?: boolean; end?: boolean; mid?: boolean };
-const Text = ({ x, y, size = 13, children, soft, bold, serif, end, mid }: T) => <text x={x} y={y} fontSize={size} fontFamily={serif ? SERIF : SANS} fontWeight={bold ? 700 : 400} fill={soft ? SOFT : INK} textAnchor={end ? 'end' : mid ? 'middle' : 'start'}>{children}</text>;
+const Text = ({ x, y, size = 13, children, soft, bold, serif, end, mid }: T) => <text x={x} y={y} fontSize={size} fontFamily={serif ? 'Georgia, serif' : 'Helvetica Neue, Arial, sans-serif'} fontWeight={bold ? 700 : 400} fill={soft ? SOFT : INK} textAnchor={end ? 'end' : mid ? 'middle' : 'start'}>{children}</text>;
 const Garment = ({ piece, view = 'front', x, y, w, h, uid }: { piece: Piece; view?: 'front' | 'back'; x: number; y: number; w: number; h: number; uid: string }) => (
   <svg x={x} y={y} width={w} height={h} viewBox={frame(piece.spec).join(' ')} preserveAspectRatio="xMidYMid meet"><GarmentPart spec={piece.spec} view={view} part="back" uid={uid} /><GarmentPart spec={piece.spec} view={view} part="front" uid={uid} /></svg>
 );

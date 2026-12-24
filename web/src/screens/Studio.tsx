@@ -1,7 +1,7 @@
 import { Modal, PageHeader, Tabs, useToast } from '@freeappstore/sdk/ui';
 import { type ReactNode, useDeferredValue, useRef, useState } from 'react';
 import { Figure } from '../art/Figure';
-import { Flat, FONT_STACK } from '../art/Garment';
+import { FACE, Flat } from '../art/Garment';
 import { Motif } from '../art/Motifs';
 import { family, FABRICS, FIRST_LOOK, IDEAS, KIND_NAMES, KINDS, MOTIFS, PATTERNS, slotOf, type Spec, START, surprise, swap } from '../lib/model';
 import { shrink } from '../lib/photo';
@@ -134,7 +134,7 @@ function ArtTab({ s, mine, onSide }: { s: Spec; mine: string[]; onSide: (v: 'fro
       {s.art === 'text' ? (
         <>
           <Field label="Words" value={s.artText} max={40} onChange={(artText) => edit({ artText }, 'artText')} />
-          <fieldset className="m-0 border-0 p-0"><legend className="mb-1.5 p-0 text-sm font-bold text-muted">Lettering</legend><div className="flex flex-wrap gap-1.5">{(['sans', 'serif', 'mono', 'script', 'wide'] as const).map((f) => <button key={f} type="button" aria-pressed={s.artFont === f} onClick={() => edit({ artFont: f })} className={`min-h-11 cursor-pointer rounded-xl border-2 px-4 text-lg text-ink ${s.artFont === f ? 'border-accent bg-accent-soft' : 'border-line bg-paper'}`} style={{ fontFamily: FONT_STACK[f] }}>{{ sans: 'Clean', serif: 'Classic', mono: 'Typed', script: 'Script', wide: 'Bold' }[f]}</button>)}</div></fieldset>
+          <fieldset className="m-0 border-0 p-0"><legend className="mb-1.5 p-0 text-sm font-bold text-muted">Lettering</legend><div className="flex flex-wrap gap-1.5">{(['sans', 'serif', 'mono', 'script', 'wide'] as const).map((f) => <button key={f} type="button" aria-pressed={s.artFont === f} onClick={() => edit({ artFont: f })} className={`min-h-11 cursor-pointer rounded-xl border-2 px-4 text-lg text-ink ${s.artFont === f ? 'border-accent bg-accent-soft' : 'border-line bg-paper'}`} style={FACE[f]}>{{ sans: 'Clean', serif: 'Classic', mono: 'Typed', script: 'Italic', wide: 'Wide' }[f]}</button>)}</div></fieldset>
         </>
       ) : null}
       {s.art === 'motif' ? <div className={tiles}>{MOTIFS.map((m) => <Tile key={m} on={s.artMotif === m} label={m.charAt(0).toUpperCase() + m.slice(1)} onClick={() => edit({ artMotif: m })}><svg viewBox="-60 -60 120 120" className="block h-14 w-full" aria-hidden="true"><Motif name={m} colour="#1b1a20" gap="#eceaee" /></svg></Tile>)}</div> : null}

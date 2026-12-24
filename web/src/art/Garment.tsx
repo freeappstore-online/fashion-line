@@ -5,10 +5,14 @@ import { blend, inkOn, light } from '../lib/colour';
 import { Motif } from './Motifs';
 import { tile, weave } from './Cloth';
 
-export const FONT_STACK: Record<Spec['artFont'], string> = {
-  sans: "'Helvetica Neue', Arial, sans-serif", serif: "Georgia, 'Times New Roman', serif", mono: "'Courier New', monospace",
-  script: "'Snell Roundhand', 'Segoe Script', 'Brush Script MT', cursive", wide: "'Arial Black', Impact, 'Helvetica Neue', sans-serif",
-};
+/** Lettering uses fonts every device already has, so saved pictures and PDFs look the same as the screen. */
+export const FACE = {
+  sans: { fontFamily: 'Helvetica Neue, Arial, sans-serif', fontWeight: 700 },
+  serif: { fontFamily: 'Georgia, serif', fontWeight: 700 },
+  mono: { fontFamily: 'Courier New, monospace', fontWeight: 700 },
+  script: { fontFamily: 'Georgia, serif', fontWeight: 400, fontStyle: 'italic' },
+  wide: { fontFamily: 'Arial, sans-serif', fontWeight: 900, letterSpacing: '0.14em' },
+} as const satisfies Record<Spec['artFont'], object>;
 
 /** Outlines stay dark, even on black cloth, so a piece keeps its shape against the page. */
 const edge = (c: string) => blend(c, '#14121a', light(c) > 0.6 ? 0.62 : 0.6);
@@ -48,7 +52,7 @@ function Artwork({ s, d, uid, view }: { s: Spec; d: Drawing; uid: string; view: 
   return (
     <g clipPath={`url(#${uid}c)`}>
       <g transform={turn}>
-        {s.art === 'text' && <text textAnchor="middle" dominantBaseline="central" y="0" fontFamily={FONT_STACK[s.artFont]} fontWeight={s.artFont === 'script' ? 400 : 700} fontStyle={s.artFont === 'script' ? 'italic' : undefined} fontSize={Math.min(90, (wide * (0.2 + s.artSize * 1.05)) / (Math.max(3, s.artText.length) * (s.artFont === 'wide' ? 0.72 : 0.58))).toFixed(1)} fill={s.artColour}>{s.artText}</text>}
+        {s.art === 'text' && <text textAnchor="middle" dominantBaseline="central" y="0" {...FACE[s.artFont]} fontSize={Math.min(90, (wide * (0.2 + s.artSize * 1.05)) / (Math.max(3, s.artText.length) * (s.artFont === 'wide' ? 0.72 : 0.58))).toFixed(1)} fill={s.artColour}>{s.artText}</text>}
         {s.art === 'motif' && <g transform={`scale(${(0.12 + s.artSize * (wide / 110)).toFixed(3)})`}><Motif name={s.artMotif} colour={s.artColour} gap={s.body} /></g>}
         {s.art === 'picture' && s.artPicture && (() => { const w = 14 + s.artSize * wide * 1.15; return <image href={s.artPicture} x={-w / 2} y={-w / 2} width={w} height={w} preserveAspectRatio="xMidYMid meet" />; })()}
       </g>
