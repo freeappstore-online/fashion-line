@@ -1,0 +1,21 @@
+{
+  "name": "fashion-line",
+  "private": true,
+  "packageManager": "pnpm@10.30.3",
+  "engines": {
+    "node": ">=22"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "sharp"
+    ]
+  },
+  "scripts": {
+    "dev": "pnpm --filter @fashion-line/web dev",
+    "build": "pnpm --filter @fashion-line/web build",
+    "preview": "pnpm --filter @fashion-line/web preview",
+    "typecheck": "pnpm --filter @fashion-line/web exec tsc -b",
+    "test": "pnpm --filter @fashion-line/web test"
+  }
+}

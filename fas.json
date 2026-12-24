@@ -1,0 +1,6 @@
+{
+  "appId": "fashion-line",
+  "applicationRoot": "web",
+  "outputPath": "web/dist",
+  "buildCommand": "pnpm build"
+}
