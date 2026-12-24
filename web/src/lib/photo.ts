@@ -1,5 +1,5 @@
 /** Shrinks a chosen picture so it can live inside a saved piece. It never leaves the device. */
-export async function shrink(file: File): Promise<string> {
+export async function shrink(file: File, solid = false): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
@@ -11,7 +11,7 @@ export async function shrink(file: File): Promise<string> {
       c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
       const pen = c.getContext('2d')!;
       pen.drawImage(img, 0, 0, c.width, c.height);
-      const see = file.type === 'image/png' || file.type === 'image/webp' || file.type === 'image/svg+xml';
+      const see = !solid && (file.type === 'image/png' || file.type === 'image/webp' || file.type === 'image/svg+xml');
       const out = c.toDataURL(see ? 'image/png' : 'image/jpeg', 0.85);
       if (out.length < 900_000) return out;
     }
