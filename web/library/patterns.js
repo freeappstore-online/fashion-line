@@ -1,0 +1,20 @@
+/** Made-to-measure sewing patterns from FreeSewing, copyright (c) 2022 Joost De Cock, MIT licence. */
+export { Brian } from '@freesewing/brian';
+export { Aaron } from '@freesewing/aaron';
+export { Teagan } from '@freesewing/teagan';
+export { Sven } from '@freesewing/sven';
+export { Simon } from '@freesewing/simon';
+export { Hugo } from '@freesewing/hugo';
+export { Huey } from '@freesewing/huey';
+export { Carlton } from '@freesewing/carlton';
+export { Carlita } from '@freesewing/carlita';
+export { Jaeger } from '@freesewing/jaeger';
+export { Wahid } from '@freesewing/wahid';
+export { Penelope } from '@freesewing/penelope';
+export { Sandy } from '@freesewing/sandy';
+export { Charlie } from '@freesewing/charlie';
+export { Paco } from '@freesewing/paco';
+export { Titan } from '@freesewing/titan';
+export { Breanna } from '@freesewing/breanna';
+export { Bella } from '@freesewing/bella';
+export { cisFemaleAdult, cisMaleAdult } from '@freesewing/models';

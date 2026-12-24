@@ -1,0 +1,30 @@
+{
+  "name": "fashion-line-library",
+  "description": "Sewing patterns (FreeSewing, MIT) and fabric scans (Poly Haven, CC0). Kept apart from the app so their exact versions stay fixed. The app's build script installs them.",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@freesewing/aaron": "4.10.2",
+    "@freesewing/bella": "4.10.2",
+    "@freesewing/breanna": "4.10.2",
+    "@freesewing/brian": "4.10.2",
+    "@freesewing/carlita": "4.10.2",
+    "@freesewing/carlton": "4.10.2",
+    "@freesewing/charlie": "4.10.2",
+    "@freesewing/config": "4.10.2",
+    "@freesewing/huey": "4.10.2",
+    "@freesewing/hugo": "4.10.2",
+    "@freesewing/jaeger": "4.10.2",
+    "@freesewing/models": "4.10.2",
+    "@freesewing/paco": "4.10.2",
+    "@freesewing/penelope": "4.10.2",
+    "@freesewing/plugin-transform": "4.10.2",
+    "@freesewing/sandy": "4.10.2",
+    "@freesewing/simon": "4.10.2",
+    "@freesewing/sven": "4.10.2",
+    "@freesewing/teagan": "4.10.2",
+    "@freesewing/titan": "4.10.2",
+    "@freesewing/wahid": "4.10.2",
+    "fitout-assets": "1.2.0"
+  }
+}
