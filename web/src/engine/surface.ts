@@ -184,8 +184,7 @@ export function paint(g: Garment, p: Paints, t = 12): Painted {
     const pts = panel.edges.flatMap((e) => e.pts), x0 = Math.min(...pts.map((q) => q[0])) - 0.5, x1 = Math.max(...pts.map((q) => q[0])) + 0.5, y0 = Math.min(...pts.map((q) => q[1])) - 0.5, y1 = Math.max(...pts.map((q) => q[1])) + 0.5;
     const T = new Table(t, x0, y0, x1 - x0, y1 - y0), base = panel.zone === 'sleeve' ? sleeves : body, own = s.fabric === 'own' && p.scan;
     const E = (id: string) => panel.edges.find((e) => e.id === id)?.pts;
-    if (s.fabric === 'denim') T.fill((x, y) => { const k = 0.9 + 0.1 * noise(x * 7, y * 0.5) + 0.1 * noise(x * 16, y * 1.1), w = 0.05 * noise(x * 0.12 + 5, y * 0.1); return mix([base[0] * k, base[1] * k, base[2] * k], [215, 225, 238], w); });
-    else T.fill(base);
+    lay(T, s, base);
     const printed = s.pattern !== 'none' && p.print && (s.patternOn === 'all' || (s.patternOn === 'sleeves') === (panel.zone === 'sleeve'));
     if (printed) T.print(p.print!, angle, () => true, 0, 0);
     if (p.scan) scan(T, p.scan, !!own);
@@ -374,8 +373,13 @@ export function artPlace(g: Garment) {
   return { x: (s.artX - 0.5) * w * 1.15, y: y0 + (y1 - y0) * s.artY };
 }
 
+/** The plain cloth itself, before any print. Denim is never one even blue. */
+export function lay(T: Table, s: Spec, base: RGB) {
+  if (s.fabric === 'denim') T.fill((x, y) => { const k = 0.9 + 0.1 * noise(x * 7, y * 0.5) + 0.1 * noise(x * 16, y * 1.1), w = 0.05 * noise(x * 0.12 + 5, y * 0.1); return mix([base[0] * k, base[1] * k, base[2] * k], [215, 225, 238], w); });
+  else T.fill(base);
+}
 /** Lays a photographed cloth over the piece. Dyed cloth keeps the light and dark of its threads and takes the colour already there. */
-function scan(T: Table, c: Scan, own: boolean) {
+export function scan(T: Table, c: Scan, own: boolean) {
   let m0 = 0, m1 = 0, m2 = 0; const n = c.w * c.h;
   for (let i = 0; i < n * 4; i += 4) { m0 += c.rgba[i]!; m1 += c.rgba[i + 1]!; m2 += c.rgba[i + 2]!; }
   m0 /= n; m1 /= n; m2 /= n;
