@@ -158,6 +158,10 @@ img, video, canvas { max-width: 100%; }
   .fas-nav__link { min-width: 44px; padding-inline: 1px; }
   [data-fas-header-actions] { gap: 0; }
 }
+/* The bar keeps its size when the text size setting goes up, so it stays one row and no label is cut off. */
+.fas-nav__link svg { width: 24px; height: 24px; flex: none; }
+[data-fas-header-actions] button { width: 44px; height: 44px; }
+[data-fas-header-actions] button svg { width: 20px; height: 20px; }
 /* The bar already marks the screen you are on, so phones and tablets keep the title for screen readers only. */
 @media (max-width: 1023.98px) {
   :root:has(.fas-nav [aria-current="page"]) .fas-page-header { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

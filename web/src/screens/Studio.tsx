@@ -33,8 +33,8 @@ export function SaveDialog({ open, onClose, onSaved }: { open: boolean; onClose:
 type Mode = 'dressed' | 'pattern' | 'drawing';
 const TABS = [['styles', 'Styles'], ['cut', 'Cut'], ['measure', 'Measure'], ['fabric', 'Fabric'], ['colour', 'Colour'], ['print', 'Print'], ['artwork', 'Artwork']].map(([id, label]) => ({ key: id!, label: label! }));
 const useWide = (q: string) => { const [on, setOn] = useState(() => matchMedia(q).matches); useEffect(() => { const m = matchMedia(q), f = () => setOn(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [q]); return on; };
-const STAGE = 'h-[min(46dvh,26rem)] min-h-64 w-full rounded-lg min-[700px]:h-[calc(100dvh-10.750rem)] lg:h-[calc(100dvh-14.750rem)]';
-const PANEL = 'min-w-0 lg:h-[calc(100dvh-7.250rem)] lg:overflow-y-auto lg:pr-2';
+const STAGE = 'h-[min(46dvh,26rem)] min-h-64 w-full rounded-lg min-[700px]:h-[calc(100dvh-10.750rem)] lg:h-[calc(100dvh-15.250rem)]';
+const PANEL = 'min-w-0 lg:h-[calc(100dvh-7.750rem)] lg:overflow-y-auto lg:pr-2';
 
 export function Studio({ go }: { go: (href: string) => void }) {
   const state = useStudio();
@@ -55,7 +55,7 @@ export function Studio({ go }: { go: (href: string) => void }) {
   const saved = (n: string) => { toast.show(`${n} is in your line`, { variant: 'success' }); if (waiting) { bench(waiting, null); setWaiting(null); } };
   const now = roomy && tab === 'measure' ? 'cut' : tab;
   return (
-    <div className="mx-auto w-full max-w-[100rem] px-3 pb-3 sm:px-5">
+    <div className="mx-auto w-full max-w-[100rem] px-3 pb-3 sm:px-5 lg:pt-2">
       <PageHeader title="Studio" />
       <div className="grid grid-cols-1 gap-x-5 min-[700px]:grid-cols-[minmax(0,1.100fr)_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)_20rem]">
         <div className="top-[49px] z-10 min-w-0 self-start bg-paper py-2 lg:order-2 [@media(min-height:560px)]:sticky">
