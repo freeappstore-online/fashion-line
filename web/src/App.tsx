@@ -42,7 +42,6 @@ export default function App() {
       app={fas}
       appName="Fashion Line"
       nav={nav}
-      navPlacement="bottom"
       onNavigate={go}
       headerActions={studio ? <><IconButton icon={ICONS.undo} label="Undo" disabled={past.length === 0} onClick={undo} /><IconButton icon={ICONS.redo} label="Redo" disabled={future.length === 0} onClick={redo} /></> : undefined}
       about={<>Design your own line of clothing on a 3D mannequin, with real sewing patterns, cm measurements and real fabrics. Make lookbooks, spec sheets and patterns that print at true size. No account, no adverts and no tracking. Your designs stay on this device. Patterns by FreeSewing, fabric scans by Poly Haven: <a href="/credits">libraries and credits</a>. More free apps at <a href="https://freeappstore.online">freeappstore.online</a>.</>}

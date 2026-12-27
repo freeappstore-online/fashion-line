@@ -149,3 +149,16 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-a
 img, video, canvas { max-width: 100%; }
 
 }
+
+/* The menu lives in the top bar at every width. On a phone the three screens share one row
+   with Undo, Redo and Settings, down to 320px wide, and keep their places on every screen. */
+@media (max-width: 639.98px) {
+  .fas-nav__list { gap: 2px; }
+  .fas-nav__list > li { min-width: max-content; max-width: min(88px, calc((100vw - 168px) / 3)); }
+  .fas-nav__link { min-width: 44px; padding-inline: 1px; }
+  [data-fas-header-actions] { gap: 0; }
+}
+/* The bar already marks the screen you are on, so phones and tablets keep the title for screen readers only. */
+@media (max-width: 1023.98px) {
+  :root:has(.fas-nav [aria-current="page"]) .fas-page-header { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

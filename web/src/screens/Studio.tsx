@@ -33,7 +33,7 @@ export function SaveDialog({ open, onClose, onSaved }: { open: boolean; onClose:
 type Mode = 'dressed' | 'pattern' | 'drawing';
 const TABS = [['styles', 'Styles'], ['cut', 'Cut'], ['measure', 'Measure'], ['fabric', 'Fabric'], ['colour', 'Colour'], ['print', 'Print'], ['artwork', 'Artwork']].map(([id, label]) => ({ key: id!, label: label! }));
 const useWide = (q: string) => { const [on, setOn] = useState(() => matchMedia(q).matches); useEffect(() => { const m = matchMedia(q), f = () => setOn(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [q]); return on; };
-const STAGE = 'h-[min(46dvh,26rem)] min-h-64 w-full rounded-lg min-[700px]:h-[calc(100dvh-13.500rem)] lg:h-[calc(100dvh-14.750rem)]';
+const STAGE = 'h-[min(46dvh,26rem)] min-h-64 w-full rounded-lg min-[700px]:h-[calc(100dvh-10.750rem)] lg:h-[calc(100dvh-14.750rem)]';
 const PANEL = 'min-w-0 lg:h-[calc(100dvh-7.250rem)] lg:overflow-y-auto lg:pr-2';
 
 export function Studio({ go }: { go: (href: string) => void }) {
@@ -58,7 +58,7 @@ export function Studio({ go }: { go: (href: string) => void }) {
     <div className="mx-auto w-full max-w-[100rem] px-3 pb-3 sm:px-5">
       <PageHeader title="Studio" />
       <div className="grid grid-cols-1 gap-x-5 min-[700px]:grid-cols-[minmax(0,1.100fr)_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)_20rem]">
-        <div className="top-[49px] z-10 min-w-0 self-start bg-paper py-2 sm:top-[61px] lg:order-2 [@media(min-height:560px)]:sticky">
+        <div className="top-[49px] z-10 min-w-0 self-start bg-paper py-2 lg:order-2 [@media(min-height:560px)]:sticky">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p className="m-0 min-w-0 flex-1 text-base leading-tight"><strong className="block truncate">{piece ? name : `New ${name.toLowerCase()}`}</strong><span className="block truncate text-sm text-muted">{piece ? (dirty ? 'Changed since you saved it' : 'Saved in your line') : 'Not in your line yet'}</span></p>
             <div className="flex shrink-0 items-center gap-1">
